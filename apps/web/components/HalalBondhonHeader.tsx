@@ -25,6 +25,8 @@ export default function HalalBondhonHeader({
   const t = dictionary[lang];
   const [openDropdown, setOpenDropdown] = useState(false);
   const [openUserMenu, setOpenUserMenu] = useState(false);
+  const [openMobileMenu, setOpenMobileMenu] = useState(false);
+  const [openMobileMembers, setOpenMobileMembers] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -51,8 +53,15 @@ export default function HalalBondhonHeader({
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setOpenUserMenu(false);
+    setOpenMobileMenu(false);
     router.push("/login");
     router.refresh();
+  };
+
+  const closeAllMenus = () => {
+    setOpenDropdown(false);
+    setOpenUserMenu(false);
+    setOpenMobileMenu(false);
   };
 
   return (
@@ -80,7 +89,7 @@ export default function HalalBondhonHeader({
           </div>
 
           {/* Right: Help Phone, Auth/User Icon, Language Switch */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4">
             <a
               href="tel:01477014011"
               className="hidden sm:inline-flex items-center gap-1.5 hover:text-[#f5d061] transition"
@@ -97,7 +106,7 @@ export default function HalalBondhonHeader({
                 <button
                   type="button"
                   onClick={() => setOpenUserMenu((prev) => !prev)}
-                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-[#f5d061]/50 text-white px-3 py-1 rounded-full transition cursor-pointer"
+                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 border border-[#f5d061]/50 text-white px-2.5 sm:px-3 py-1 rounded-full transition cursor-pointer"
                 >
                   <span className="w-6 h-6 rounded-full bg-[#f5d061] text-[#0b5d2b] flex items-center justify-center shrink-0">
                     <svg
@@ -111,7 +120,7 @@ export default function HalalBondhonHeader({
                       <circle cx="12" cy="7" r="4" />
                     </svg>
                   </span>
-                  <span className="font-semibold text-xs sm:text-sm max-w-[120px] truncate">
+                  <span className="font-semibold text-xs sm:text-sm max-w-[100px] sm:max-w-[120px] truncate">
                     {user.fullName}
                   </span>
                   <svg
@@ -144,12 +153,24 @@ export default function HalalBondhonHeader({
                       {lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard"}
                     </Link>
 
+                    {user.role === "admin" && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setOpenUserMenu(false)}
+                        className="block px-4 py-2 text-xs sm:text-sm font-semibold text-amber-800 hover:bg-amber-50"
+                      >
+                        {lang === "bn" ? "অ্যাডমিন প্যানেল" : "Admin Panel"}
+                      </Link>
+                    )}
+
                     <Link
                       href="/create-biodata"
                       onClick={() => setOpenUserMenu(false)}
                       className="block px-4 py-2 text-xs sm:text-sm hover:bg-emerald-50 hover:text-[#0b5d2b]"
                     >
-                      {lang === "bn" ? "বায়োডাটা তৈরি / এডিট" : "Create / Edit Biodata"}
+                      {lang === "bn"
+                        ? "বায়োডাটা তৈরি / এডিট"
+                        : "Create / Edit Biodata"}
                     </Link>
 
                     <button
@@ -185,7 +206,7 @@ export default function HalalBondhonHeader({
 
                 <Link
                   href="/register"
-                  className="bg-[#f5d061] text-[#111827] font-bold px-3.5 py-1 rounded-full hover:bg-[#eab308] transition"
+                  className="bg-[#f5d061] text-[#111827] font-bold px-3 py-1 rounded-full hover:bg-[#eab308] transition"
                 >
                   {t.register}
                 </Link>
@@ -207,7 +228,11 @@ export default function HalalBondhonHeader({
       <div className="bg-[#faf8f2] border-b border-stone-200">
         <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between gap-4">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/"
+            onClick={closeAllMenus}
+            className="flex items-center gap-2.5 shrink-0"
+          >
             <div className="w-11 h-11 rounded-full border-2 border-[#0b5d2b] flex items-center justify-center bg-white">
               <svg
                 className="w-6 h-6 text-[#0b5d2b]"
@@ -227,7 +252,7 @@ export default function HalalBondhonHeader({
             </div>
           </Link>
 
-          {/* Navigation Links */}
+          {/* Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-2 xl:gap-3 text-sm font-semibold text-stone-800">
             <Link
               href="/"
@@ -273,18 +298,21 @@ export default function HalalBondhonHeader({
                 <div className="absolute left-0 top-full w-48 bg-white border border-stone-200 rounded-md shadow-md py-1.5 z-40">
                   <Link
                     href="/biodatas"
+                    onClick={() => setOpenDropdown(false)}
                     className="block px-4 py-2 text-sm text-stone-700 hover:bg-[#0b5d2b]/10 hover:text-[#0b5d2b]"
                   >
                     {t.allBiodatas}
                   </Link>
                   <Link
                     href="/biodatas?gender=groom"
+                    onClick={() => setOpenDropdown(false)}
                     className="block px-4 py-2 text-sm text-stone-700 hover:bg-[#0b5d2b]/10 hover:text-[#0b5d2b]"
                   >
                     {t.groomBiodatas}
                   </Link>
                   <Link
                     href="/biodatas?gender=bride"
+                    onClick={() => setOpenDropdown(false)}
                     className="block px-4 py-2 text-sm text-stone-700 hover:bg-[#0b5d2b]/10 hover:text-[#0b5d2b]"
                   >
                     {t.brideBiodatas}
@@ -328,7 +356,173 @@ export default function HalalBondhonHeader({
               {t.contact}
             </Link>
           </nav>
+
+          {/* Mobile Hamburger Menu Button */}
+          <button
+            type="button"
+            onClick={() => setOpenMobileMenu((prev) => !prev)}
+            aria-label={lang === "bn" ? "মেনু খুলুন" : "Toggle menu"}
+            aria-expanded={openMobileMenu}
+            className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg border border-stone-300 bg-white text-[#0b5d2b] hover:bg-stone-100 transition cursor-pointer"
+          >
+            {openMobileMenu ? (
+              <svg
+                className="w-6 h-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            ) : (
+              <svg
+                className="w-6 h-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            )}
+          </button>
         </div>
+
+        {/* Mobile Dropdown Menu Drawer */}
+        {openMobileMenu && (
+          <div className="lg:hidden bg-white border-t border-stone-200 px-4 py-4 space-y-1.5 text-sm font-semibold text-stone-800 shadow-inner">
+            <Link
+              href="/"
+              onClick={closeAllMenus}
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-[#0b5d2b] text-white"
+            >
+              {t.home}
+            </Link>
+
+            {/* Mobile Accordion: সদস্য খুঁজুন */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setOpenMobileMembers((prev) => !prev)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg hover:bg-stone-100 text-stone-800 cursor-pointer"
+              >
+                <span>{t.findMembers}</span>
+                <svg
+                  className={`w-4 h-4 transition-transform ${
+                    openMobileMembers ? "rotate-180" : ""
+                  }`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {openMobileMembers && (
+                <div className="pl-5 pr-2 py-1 space-y-1">
+                  <Link
+                    href="/biodatas"
+                    onClick={closeAllMenus}
+                    className="block px-3 py-2 rounded-md text-stone-700 hover:bg-emerald-50 hover:text-[#0b5d2b]"
+                  >
+                    {t.allBiodatas}
+                  </Link>
+                  <Link
+                    href="/biodatas?gender=groom"
+                    onClick={closeAllMenus}
+                    className="block px-3 py-2 rounded-md text-stone-700 hover:bg-emerald-50 hover:text-[#0b5d2b]"
+                  >
+                    {t.groomBiodatas}
+                  </Link>
+                  <Link
+                    href="/biodatas?gender=bride"
+                    onClick={closeAllMenus}
+                    className="block px-3 py-2 rounded-md text-stone-700 hover:bg-emerald-50 hover:text-[#0b5d2b]"
+                  >
+                    {t.brideBiodatas}
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/success-stories"
+              onClick={closeAllMenus}
+              className="block px-3.5 py-2.5 rounded-lg hover:bg-stone-100 hover:text-[#0b5d2b]"
+            >
+              {t.successStories}
+            </Link>
+
+            <Link
+              href="/premium"
+              onClick={closeAllMenus}
+              className="block px-3.5 py-2.5 rounded-lg hover:bg-stone-100 hover:text-[#0b5d2b]"
+            >
+              {t.premiumMembership}
+            </Link>
+
+            <Link
+              href="/blog"
+              onClick={closeAllMenus}
+              className="block px-3.5 py-2.5 rounded-lg hover:bg-stone-100 hover:text-[#0b5d2b]"
+            >
+              {t.blog}
+            </Link>
+
+            <Link
+              href="/about"
+              onClick={closeAllMenus}
+              className="block px-3.5 py-2.5 rounded-lg hover:bg-stone-100 hover:text-[#0b5d2b]"
+            >
+              {t.aboutUs}
+            </Link>
+
+            <Link
+              href="/contact"
+              onClick={closeAllMenus}
+              className="block px-3.5 py-2.5 rounded-lg hover:bg-stone-100 hover:text-[#0b5d2b]"
+            >
+              {t.contact}
+            </Link>
+
+            {user && (
+              <div className="pt-2 mt-2 border-t border-stone-200 space-y-1">
+                <Link
+                  href="/dashboard"
+                  onClick={closeAllMenus}
+                  className="block px-3.5 py-2.5 rounded-lg text-[#0b5d2b] bg-emerald-50"
+                >
+                  {lang === "bn" ? "আমার ড্যাশবোর্ড" : "My Dashboard"}
+                </Link>
+                {user.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    onClick={closeAllMenus}
+                    className="block px-3.5 py-2.5 rounded-lg text-amber-900 bg-amber-50"
+                  >
+                    {lang === "bn" ? "অ্যাডমিন প্যানেল" : "Admin Panel"}
+                  </Link>
+                )}
+              </div>
+            )}
+
+            <div className="pt-2 mt-2 border-t border-stone-200 flex items-center justify-between px-2 text-xs text-stone-600">
+              <span>{t.needHelp}</span>
+              <a
+                href="tel:01477014011"
+                className="font-bold text-[#0b5d2b]"
+              >
+                {t.phone}
+              </a>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );

@@ -7,9 +7,9 @@ import { createSession } from "@/lib/auth";
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { fullName, email, phone, gender, password } = body;
+    const { fullName, email, gender, password } = body;
 
-    if (!fullName || !email || !phone || !gender || !password) {
+    if (!fullName || !email || !gender || !password) {
       return NextResponse.json(
         { message: "সবগুলো তথ্য পূরণ করা আবশ্যক / All fields are required." },
         { status: 400 }
@@ -28,7 +28,8 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
-    const existingUser = await User.findOne({ email: email.toLowerCase().trim() });
+    const normalizedEmail = email.toLowerCase().trim();
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
       return NextResponse.json(
         {
@@ -43,10 +44,11 @@ export async function POST(req: Request) {
 
     const newUser = await User.create({
       fullName: fullName.trim(),
-      email: email.toLowerCase().trim(),
-      phone: phone.trim(),
-      gender,
+      email: normalizedEmail,
+      phone: "",
+      gender: gender === "bride" ? "bride" : "groom",
       password: hashedPassword,
+      isVerified: normalizedEmail.endsWith("@gmail.com"),
     });
 
     await createSession({
