@@ -59,19 +59,18 @@ export async function GET() {
     PremiumRequest.find({}).sort({ createdAt: -1 }).lean(),
   ]);
 
-  const users = (Array.isArray(rawUsers) ? rawUsers : []) as Array<{
+  const users = (Array.isArray(rawUsers) ? rawUsers : []) as unknown as Array<{
     isPremium?: boolean;
-    [key: string]: unknown;
   }>;
-  const biodatas = (Array.isArray(rawBiodatas) ? rawBiodatas : []) as Array<{
+  const biodatas = (
+    Array.isArray(rawBiodatas) ? rawBiodatas : []
+  ) as unknown as Array<{
     status?: string;
-    [key: string]: unknown;
   }>;
   const premiumRequests = (
     Array.isArray(rawRequests) ? rawRequests : []
-  ) as Array<{
+  ) as unknown as Array<{
     status?: string;
-    [key: string]: unknown;
   }>;
 
   const stats = {

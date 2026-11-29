@@ -24,6 +24,8 @@ const PLAN_CONFIG = {
   },
 } as const;
 
+type PlanId = keyof typeof PLAN_CONFIG;
+
 interface SessionShape {
   userId?: string;
   id?: string;
@@ -46,12 +48,12 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const planId = String(body?.planId || "");
+    const rawPlanId = String(body?.planId || "");
     const paymentMethod = String(body?.paymentMethod || "bkash");
     const senderPhone = String(body?.senderPhone || "").trim();
     const trxId = String(body?.trxId || "").trim();
 
-    if (!planId || !(planId in PLAN_CONFIG)) {
+    if (!rawPlanId || !(rawPlanId in PLAN_CONFIG)) {
       return NextResponse.json(
         { message: "সঠিক প্যাকেজ নির্বাচন করুন।" },
         { status: 400 }
@@ -75,8 +77,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const plan = PLAN_CONFIG[planId as keyof typeof PLAN_CONFIG];
-    const resolvedMethod =
+    const planId = rawPlanId as PlanId;
+    const plan = PLAN_CONFIG[planId];
+    const resolvedMethod: "bkash" | "nagad" | "bank" =
       paymentMethod === "nagad" || paymentMethod === "bank"
         ? paymentMethod
         : "bkash";

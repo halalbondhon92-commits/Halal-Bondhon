@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { dbConnect } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import User from "@/models/User";
@@ -11,8 +12,8 @@ interface SessionShape {
 }
 
 interface BiodataRecord {
-  _id: { toString: () => string };
-  userId?: { toString: () => string };
+  _id: mongoose.Types.ObjectId;
+  userId?: mongoose.Types.ObjectId;
   ownPhone?: string;
   guardianPhone?: string;
 }
@@ -33,9 +34,9 @@ export async function POST(req: Request) {
     const body = await req.json();
     const biodataId = String(body?.biodataId || "").trim();
 
-    if (!biodataId) {
+    if (!biodataId || !mongoose.Types.ObjectId.isValid(biodataId)) {
       return NextResponse.json(
-        { message: "বায়োডাটা আইডি পাওয়া যায়নি।" },
+        { message: "সঠিক বায়োডাটা আইডি পাওয়া যায়নি।" },
         { status: 400 }
       );
     }
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
 
     const user = await User.findById(sessionUserId);
     const biodataDoc = await Biodata.findById(biodataId).lean();
-    const biodata = biodataDoc as BiodataRecord | null;
+    const biodata = biodataDoc as unknown as BiodataRecord | null;
 
     if (!user || !biodata) {
       return NextResponse.json(
@@ -65,9 +66,13 @@ export async function POST(req: Request) {
       });
     }
 
+    const unlockedList = (user.unlockedBiodatas || []) as unknown as Array<
+      mongoose.Types.ObjectId | string
+    >;
+
     // আগে থেকেই আনলক করা থাকলে ক্রেডিট কাটবে না
-    const alreadyUnlocked = (user.unlockedBiodatas || []).some(
-      (id: { toString: () => string }) => id.toString() === biodataId
+    const alreadyUnlocked = unlockedList.some(
+      (id) => id.toString() === biodataId
     );
 
     if (alreadyUnlocked) {
@@ -92,9 +97,12 @@ export async function POST(req: Request) {
       );
     }
 
+    const targetObjectId = new mongoose.Types.ObjectId(biodataId);
+
     // ১টি ক্রেডিট কেটে আনলক লিস্টে যোগ করা
     user.contactCredits = Math.max(0, (user.contactCredits || 0) - 1);
-    user.unlockedBiodatas = [...(user.unlockedBiodatas || []), biodata._id];
+    (user as unknown as { unlockedBiodatas: mongoose.Types.ObjectId[] })
+      .unlockedBiodatas = [...unlockedList.map((id) => new mongoose.Types.ObjectId(String(id))), targetObjectId];
     await user.save();
 
     return NextResponse.json({
