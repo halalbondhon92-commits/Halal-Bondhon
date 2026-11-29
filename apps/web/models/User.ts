@@ -1,5 +1,7 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
+export type PremiumPlanType = "none" | "basic" | "standard" | "guardian";
+
 export interface IUser extends Document {
   fullName: string;
   email: string;
@@ -11,7 +13,12 @@ export interface IUser extends Document {
   role: "user" | "admin";
   isVerified: boolean;
   isPremium: boolean;
+  premiumPlan: PremiumPlanType;
+  contactCredits: number;
+  premiumExpiresAt?: Date | null;
+  unlockedBiodatas: mongoose.Types.ObjectId[];
   createdAt: Date;
+  updatedAt: Date;
 }
 
 const UserSchema = new Schema<IUser>(
@@ -37,6 +44,16 @@ const UserSchema = new Schema<IUser>(
     role: { type: String, enum: ["user", "admin"], default: "user" },
     isVerified: { type: Boolean, default: false },
     isPremium: { type: Boolean, default: false },
+    premiumPlan: {
+      type: String,
+      enum: ["none", "basic", "standard", "guardian"],
+      default: "none",
+    },
+    contactCredits: { type: Number, default: 0, min: 0 },
+    premiumExpiresAt: { type: Date, default: null },
+    unlockedBiodatas: [
+      { type: Schema.Types.ObjectId, ref: "Biodata", default: [] },
+    ],
   },
   { timestamps: true }
 );

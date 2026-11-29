@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import HalalBondhonHeader from "@/components/HalalBondhonHeader";
 import HalalBondhonFooter from "@/components/HalalBondhonFooter";
 import type { Lang } from "@/lib/dictionary";
@@ -22,6 +22,8 @@ interface BiodataDetail {
   district: string;
   thana: string;
   village: string;
+  ownPhone?: string | null;
+  guardianPhone?: string | null;
   fatherProfession: string;
   brothersCount: number;
   sistersCount: number;
@@ -37,12 +39,18 @@ const maritalLabel: Record<string, { bn: string; en: string }> = {
 
 export default function BiodataDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params?.id;
 
   const [lang, setLang] = useState<Lang>("bn");
   const [biodata, setBiodata] = useState<BiodataDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+
+  const [isContactUnlocked, setIsContactUnlocked] = useState(false);
+  const [remainingCredits, setRemainingCredits] = useState(0);
+  const [unlocking, setUnlocking] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -62,6 +70,8 @@ export default function BiodataDetailPage() {
       .then((data) => {
         if (!active || !data) return;
         setBiodata(data.biodata || null);
+        setIsContactUnlocked(Boolean(data.isContactUnlocked));
+        setRemainingCredits(Number(data.remainingCredits || 0));
         setLoading(false);
       })
       .catch(() => {
@@ -75,6 +85,51 @@ export default function BiodataDetailPage() {
       active = false;
     };
   }, [id]);
+
+  const handleUnlockContact = async () => {
+    if (!biodata?._id) return;
+    setUnlocking(true);
+    setContactError(null);
+
+    try {
+      const res = await fetch("/api/biodata/unlock-contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ biodataId: biodata._id }),
+      });
+
+      const data = await res.json();
+
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+
+      if (!res.ok) {
+        setContactError(
+          data.message ||
+            "যোগাযোগ নম্বর দেখতে প্রিমিয়াম মেম্বারশিপ প্রয়োজন।"
+        );
+        return;
+      }
+
+      setBiodata((prev) =>
+        prev
+          ? {
+              ...prev,
+              ownPhone: data.ownPhone ?? "",
+              guardianPhone: data.guardianPhone ?? "",
+            }
+          : prev
+      );
+      setIsContactUnlocked(true);
+      setRemainingCredits(Number(data.remainingCredits ?? 0));
+    } catch {
+      setContactError("সার্ভারে সমস্যা হয়েছে, আবার চেষ্টা করুন।");
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   const currentYear = new Date().getFullYear();
   const age =
@@ -103,23 +158,23 @@ export default function BiodataDetailPage() {
             href="/biodatas"
             className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-stone-700 hover:text-[#0b5d2b]"
           >
-            <span>{lang === "bn" ? "সব বায়োডাটা" : "All Biodatas"}</span>
+            <span>{lang === "bn" ? "সব বায়োডাটা" : "All Biodatas"}</span>
             <span>→</span>
           </Link>
         </div>
 
         {loading ? (
           <div className="bg-white rounded-2xl border border-emerald-100 p-8 text-center text-sm font-semibold text-[#0b5d2b]">
-            {lang === "bn" ? "বায়োডাটা লোড হচ্ছে..." : "Loading biodata..."}
+            {lang === "bn" ? "বায়োডাটা লোড হচ্ছে..." : "Loading biodata..."}
           </div>
         ) : notFound || !biodata ? (
           <div className="bg-white rounded-2xl border border-red-100 p-8 text-center space-y-3">
             <h1 className="text-xl font-extrabold text-red-700">
-              {lang === "bn" ? "বায়োডাটা পাওয়া যায়নি" : "Biodata Not Found"}
+              {lang === "bn" ? "বায়োডাটা পাওয়া যায়নি" : "Biodata Not Found"}
             </h1>
             <p className="text-sm text-stone-600">
               {lang === "bn"
-                ? "এই বায়োডাটাটি ডাটাবেসে বিদ্যমান নেই বা মুছে ফেলা হয়েছে।"
+                ? "এই বায়োডাটাটি ডাটাবেসে বিদ্যমান নেই বা মুছে ফেলা হয়েছে।"
                 : "This biodata does not exist in the database."}
             </p>
             <Link
@@ -154,10 +209,10 @@ export default function BiodataDetailPage() {
                   <span className="bg-white/15 border border-white/30 text-white text-xs font-bold px-3 py-0.5 rounded-full">
                     {biodata.biodataType === "groom"
                       ? lang === "bn"
-                        ? "পাত্রের বায়োডাটা"
+                        ? "পাত্রের বায়োডাটা"
                         : "Groom"
                       : lang === "bn"
-                        ? "পাত্রীর বায়োডাটা"
+                        ? "পাত্রীর বায়োডাটা"
                         : "Bride"}
                   </span>
                 </div>
@@ -198,7 +253,7 @@ export default function BiodataDetailPage() {
                   </div>
                   <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex justify-between">
                     <span className="text-stone-500">
-                      {lang === "bn" ? "গায়ের রং:" : "Skin Tone:"}
+                      {lang === "bn" ? "গায়ের রং:" : "Skin Tone:"}
                     </span>
                     <span className="font-bold text-stone-900">
                       {biodata.skinTone}
@@ -224,7 +279,7 @@ export default function BiodataDetailPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex justify-between gap-2">
                     <span className="text-stone-500">
-                      {lang === "bn" ? "পড়ালেখা:" : "Education:"}
+                      {lang === "bn" ? "পড়ালেখা:" : "Education:"}
                     </span>
                     <span className="font-bold text-stone-900 text-right">
                       {biodata.education}
@@ -255,6 +310,111 @@ export default function BiodataDetailPage() {
                     </span>
                   </div>
                 </div>
+              </div>
+
+              {/* Contact Numbers Section (Hidden unless Premium) */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
+                    {lang === "bn"
+                      ? "যোগাযোগের নম্বর"
+                      : "Contact Information"}
+                  </h2>
+                  {isContactUnlocked && (
+                    <span className="text-xs font-bold text-[#0b5d2b] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                      {lang === "bn"
+                        ? `অবশিষ্ট ক্রেডিট: ${remainingCredits}`
+                        : `Remaining Credits: ${remainingCredits}`}
+                    </span>
+                  )}
+                </div>
+
+                {isContactUnlocked &&
+                (biodata.ownPhone || biodata.guardianPhone) ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
+                      <p className="text-xs text-stone-600 mb-1">
+                        {lang === "bn"
+                          ? "নিজের মোবাইল নম্বর:"
+                          : "Personal Mobile:"}
+                      </p>
+                      <p className="text-base font-extrabold text-[#0b5d2b]">
+                        {biodata.ownPhone ||
+                          (lang === "bn" ? "দেওয়া হয়নি" : "Not provided")}
+                      </p>
+                    </div>
+                    <div className="bg-emerald-50/70 p-4 rounded-xl border border-emerald-200">
+                      <p className="text-xs text-stone-600 mb-1">
+                        {lang === "bn"
+                          ? "অভিভাবকের মোবাইল নম্বর:"
+                          : "Guardian Mobile:"}
+                      </p>
+                      <p className="text-base font-extrabold text-[#0b5d2b]">
+                        {biodata.guardianPhone ||
+                          (lang === "bn" ? "দেওয়া হয়নি" : "Not provided")}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      <div className="bg-white/80 p-3 rounded-lg border border-amber-200/80 flex items-center justify-between">
+                        <span className="text-stone-600">
+                          {lang === "bn" ? "নিজের নম্বর:" : "Personal No:"}
+                        </span>
+                        <span className="font-bold text-stone-500">
+                          🔒 01XXXXXXXXX
+                        </span>
+                      </div>
+                      <div className="bg-white/80 p-3 rounded-lg border border-amber-200/80 flex items-center justify-between">
+                        <span className="text-stone-600">
+                          {lang === "bn" ? "অভিভাবকের নম্বর:" : "Guardian No:"}
+                        </span>
+                        <span className="font-bold text-stone-500">
+                          🔒 01XXXXXXXXX
+                        </span>
+                      </div>
+                    </div>
+
+                    {contactError && (
+                      <p className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                        {contactError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                      <p className="text-xs sm:text-sm text-stone-800 font-medium">
+                        {lang === "bn"
+                          ? "নিজের ও অভিভাবকের নম্বর দেখতে প্রিমিয়াম মেম্বারশিপ নিন।"
+                          : "Get a premium membership to view personal & guardian phone numbers."}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleUnlockContact}
+                          disabled={unlocking}
+                          className="rounded-xl bg-[#0b5d2b] hover:bg-[#084721] text-white text-xs sm:text-sm font-bold px-4 py-2.5 transition disabled:opacity-60 cursor-pointer"
+                        >
+                          {unlocking
+                            ? lang === "bn"
+                              ? "চেক করা হচ্ছে..."
+                              : "Checking..."
+                            : lang === "bn"
+                              ? "নম্বর দেখুন"
+                              : "View Numbers"}
+                        </button>
+
+                        <Link
+                          href="/premium"
+                          className="rounded-xl bg-[#f5d061] hover:bg-[#e8be3e] text-stone-900 text-xs sm:text-sm font-extrabold px-4 py-2.5 transition"
+                        >
+                          {lang === "bn" ? "প্রিমিয়াম নিন →" : "Get Premium →"}
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">

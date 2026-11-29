@@ -12,7 +12,7 @@ interface MemberItem {
   gender: "groom" | "bride";
   name: { bn: string; en: string };
   age: number;
-  district: { bn: string; en: string };
+  division: { bn: string; en: string };
   profession: { bn: string; en: string };
   professionKey: string;
   image: string;
@@ -29,6 +29,7 @@ interface DbBiodataItem {
   education: string;
   profession: string;
   district: string;
+  division?: string;
   thana?: string;
   photoUrl?: string;
 }
@@ -40,13 +41,24 @@ interface StoryItem {
   avatar: string;
 }
 
+const divisions = [
+  { key: "dhaka", bn: "ঢাকা", en: "Dhaka" },
+  { key: "chattogram", bn: "চট্টগ্রাম", en: "Chattogram" },
+  { key: "rajshahi", bn: "রাজশাহী", en: "Rajshahi" },
+  { key: "khulna", bn: "খুলনা", en: "Khulna" },
+  { key: "sylhet", bn: "সিলেট", en: "Sylhet" },
+  { key: "barishal", bn: "বরিশাল", en: "Barishal" },
+  { key: "rangpur", bn: "রংপুর", en: "Rangpur" },
+  { key: "mymensingh", bn: "ময়মনসিংহ", en: "Mymensingh" },
+];
+
 const fallbackMembers: MemberItem[] = [
   {
     id: "M-1",
     gender: "groom",
     name: { bn: "মোঃ রিফাত হাসান", en: "Md. Rifat Hasan" },
     age: 28,
-    district: { bn: "ঢাকা", en: "Dhaka" },
+    division: { bn: "ঢাকা", en: "Dhaka" },
     profession: { bn: "সফটওয়্যার ইঞ্জিনিয়ার", en: "Software Engineer" },
     professionKey: "engineer",
     image:
@@ -58,7 +70,7 @@ const fallbackMembers: MemberItem[] = [
     gender: "bride",
     name: { bn: "সুমাইয়া আক্তার", en: "Sumaiya Akter" },
     age: 28,
-    district: { bn: "খুলনা", en: "Khulna" },
+    division: { bn: "খুলনা", en: "Khulna" },
     profession: { bn: "শিক্ষার্থী", en: "Student" },
     professionKey: "student",
     image:
@@ -70,7 +82,7 @@ const fallbackMembers: MemberItem[] = [
     gender: "groom",
     name: { bn: "আব্দুল্লাহ আল নোমান", en: "Abdullah Al Noman" },
     age: 30,
-    district: { bn: "চট্টগ্রাম", en: "Chattogram" },
+    division: { bn: "চট্টগ্রাম", en: "Chattogram" },
     profession: { bn: "ব্যবসায়ী", en: "Businessman" },
     professionKey: "business",
     image:
@@ -82,7 +94,7 @@ const fallbackMembers: MemberItem[] = [
     gender: "bride",
     name: { bn: "নুসরাত জাহান", en: "Nusrat Jahan" },
     age: 24,
-    district: { bn: "রাজশাহী", en: "Rajshahi" },
+    division: { bn: "রাজশাহী", en: "Rajshahi" },
     profession: { bn: "শিক্ষিকা", en: "Lecturer" },
     professionKey: "teacher",
     image:
@@ -120,6 +132,51 @@ const successStories: StoryItem[] = [
   },
 ];
 
+function detectProfessionKey(professionText: string): string {
+  const lower = (professionText || "").toLowerCase();
+  if (
+    lower.includes("engineer") ||
+    lower.includes("ইঞ্জিনিয়ার") ||
+    lower.includes("developer") ||
+    lower.includes("ডেভেলপার")
+  ) {
+    return "engineer";
+  }
+  if (lower.includes("student") || lower.includes("শিক্ষার্থী")) {
+    return "student";
+  }
+  if (
+    lower.includes("business") ||
+    lower.includes("ব্যবসায়ী") ||
+    lower.includes("ব্যবসা")
+  ) {
+    return "business";
+  }
+  if (
+    lower.includes("teacher") ||
+    lower.includes("lecturer") ||
+    lower.includes("শিক্ষক") ||
+    lower.includes("শিক্ষিকা")
+  ) {
+    return "teacher";
+  }
+  return "other";
+}
+
+function detectDivisionLabel(rawRegion: string): { bn: string; en: string } {
+  const text = (rawRegion || "").toLowerCase();
+  const matched = divisions.find(
+    (d) =>
+      text.includes(d.key) ||
+      text.includes(d.bn) ||
+      text.includes(d.en.toLowerCase())
+  );
+  if (matched) {
+    return { bn: matched.bn, en: matched.en };
+  }
+  return { bn: rawRegion || "ঢাকা", en: rawRegion || "Dhaka" };
+}
+
 export default function HomePage() {
   const [lang, setLang] = useState<Lang>("bn");
   const t = dictionary[lang];
@@ -128,7 +185,7 @@ export default function HomePage() {
   const [genderFilter, setGenderFilter] = useState<string>("all");
   const [ageFilter, setAgeFilter] = useState<string>("all");
   const [professionFilter, setProfessionFilter] = useState<string>("all");
-  const [districtFilter, setDistrictFilter] = useState<string>("all");
+  const [divisionFilter, setDivisionFilter] = useState<string>("all");
   const [activeStoryIndex, setActiveStoryIndex] = useState<number>(0);
 
   useEffect(() => {
@@ -150,15 +207,18 @@ export default function HomePage() {
                 ? Math.max(18, currentYear - b.birthYear)
                 : 25;
 
+            const regionSource = b.division || b.district || "ঢাকা";
+            const divLabel = detectDivisionLabel(regionSource);
+
             return {
               id: b._id,
               biodataCode: b.biodataCode,
               gender: b.biodataType === "bride" ? "bride" : "groom",
               name: { bn: b.fullName, en: b.fullName },
               age: calculatedAge,
-              district: { bn: b.district, en: b.district },
+              division: divLabel,
               profession: { bn: b.profession, en: b.profession },
-              professionKey: b.profession.toLowerCase(),
+              professionKey: detectProfessionKey(b.profession),
               image:
                 b.photoUrl && b.photoUrl.trim() !== ""
                   ? b.photoUrl
@@ -189,20 +249,24 @@ export default function HomePage() {
 
   const filteredMembers = members.filter((m) => {
     const matchGender = genderFilter === "all" || m.gender === genderFilter;
+
     const matchProfession =
       professionFilter === "all" ||
-      m.professionKey.includes(professionFilter.toLowerCase());
-    const matchDistrict =
-      districtFilter === "all" ||
-      m.district.en.toLowerCase().includes(districtFilter.toLowerCase()) ||
-      m.district.bn.includes(districtFilter);
+      (professionFilter === "other"
+        ? m.professionKey === "other"
+        : m.professionKey === professionFilter);
+
+    const matchDivision =
+      divisionFilter === "all" ||
+      m.division.en.toLowerCase() === divisionFilter.toLowerCase() ||
+      m.division.bn === divisionFilter;
 
     let matchAge = true;
     if (ageFilter === "18-24") matchAge = m.age >= 18 && m.age <= 24;
     if (ageFilter === "25-30") matchAge = m.age >= 25 && m.age <= 30;
     if (ageFilter === "31-38") matchAge = m.age >= 31 && m.age <= 38;
 
-    return matchGender && matchAge && matchProfession && matchDistrict;
+    return matchGender && matchAge && matchProfession && matchDivision;
   });
 
   const currentStory = successStories[activeStoryIndex] ?? successStories[0]!;
@@ -319,25 +383,27 @@ export default function HomePage() {
                 <option value="teacher">
                   {lang === "bn" ? "শিক্ষিকা" : "Lecturer"}
                 </option>
+                <option value="other">
+                  {lang === "bn" ? "অন্যান্য" : "Other"}
+                </option>
               </select>
 
               <select
-                aria-label={t.selectDistrict}
-                value={districtFilter}
-                onChange={(e) => setDistrictFilter(e.target.value)}
+                aria-label={
+                  lang === "bn" ? "বিভাগ নির্বাচন করুন" : "Select Division"
+                }
+                value={divisionFilter}
+                onChange={(e) => setDivisionFilter(e.target.value)}
                 className="h-10 w-full rounded-md border border-stone-300 bg-[#f9fbf9] px-3 text-sm text-stone-800 focus:outline-none focus:border-[#0b5d2b]"
               >
-                <option value="all">{t.selectDistrict}</option>
-                <option value="Dhaka">{lang === "bn" ? "ঢাকা" : "Dhaka"}</option>
-                <option value="Khulna">
-                  {lang === "bn" ? "খুলনা" : "Khulna"}
+                <option value="all">
+                  {lang === "bn" ? "বিভাগ নির্বাচন করুন" : "Select Division"}
                 </option>
-                <option value="Chattogram">
-                  {lang === "bn" ? "চট্টগ্রাম" : "Chattogram"}
-                </option>
-                <option value="Rajshahi">
-                  {lang === "bn" ? "রাজশাহী" : "Rajshahi"}
-                </option>
+                {divisions.map((div) => (
+                  <option key={div.key} value={div.en}>
+                    {lang === "bn" ? div.bn : div.en}
+                  </option>
+                ))}
               </select>
 
               <button
@@ -442,7 +508,7 @@ export default function HomePage() {
                         {member.name[lang]}
                       </h3>
                       <p className="text-xs text-stone-600">
-                        {member.age} {t.years} | {member.district[lang]}
+                        {member.age} {t.years} | {member.division[lang]}
                       </p>
                       <p className="text-xs font-medium text-stone-700">
                         {member.profession[lang]}

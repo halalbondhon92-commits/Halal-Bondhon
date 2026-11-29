@@ -10,6 +10,7 @@ interface Stats {
   totalBiodatas: number;
   pendingBiodatas: number;
   approvedBiodatas: number;
+  pendingPremiumRequests?: number;
 }
 
 interface AdminUser {
@@ -21,6 +22,8 @@ interface AdminUser {
   role?: "user" | "admin";
   isVerified?: boolean;
   isPremium?: boolean;
+  premiumPlan?: string;
+  contactCredits?: number;
   createdAt?: string;
 }
 
@@ -39,11 +42,31 @@ interface AdminBiodata {
   createdAt?: string;
 }
 
+interface AdminPremiumRequest {
+  _id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  planId: "basic" | "standard" | "guardian";
+  planName: string;
+  price: number;
+  credits: number;
+  durationDays: number;
+  paymentMethod: "bkash" | "nagad" | "bank";
+  senderPhone: string;
+  trxId: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt?: string;
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"biodatas" | "users">("biodatas");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    "biodatas" | "users" | "premium"
+  >("biodatas");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -53,9 +76,13 @@ export default function AdminDashboardPage() {
     totalBiodatas: 0,
     pendingBiodatas: 0,
     approvedBiodatas: 0,
+    pendingPremiumRequests: 0,
   });
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [biodatas, setBiodatas] = useState<AdminBiodata[]>([]);
+  const [premiumRequests, setPremiumRequests] = useState<AdminPremiumRequest[]>(
+    []
+  );
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchAdminData = async () => {
@@ -74,8 +101,11 @@ export default function AdminDashboardPage() {
       setStats(data.stats);
       setUsers(data.users || []);
       setBiodatas(data.biodatas || []);
+      setPremiumRequests(data.premiumRequests || []);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "ডাটা লোড করতে সমস্যা হয়েছে");
+      setError(
+        err instanceof Error ? err.message : "ডাটা লোড করতে সমস্যা হয়েছে"
+      );
     } finally {
       setLoading(false);
     }
@@ -86,33 +116,43 @@ export default function AdminDashboardPage() {
   }, []);
 
   const handleUpdate = async (
-    targetType: "biodata" | "user",
+    targetType: "biodata" | "user" | "premiumRequest",
     id: string,
     updates: Record<string, unknown>
   ) => {
     setActionLoading(id);
+    setFeedback(null);
     try {
       const res = await fetch("/api/admin", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetType, id, updates }),
       });
+      const data = await res.json();
       if (res.ok) {
+        setFeedback(data.message || "সফলভাবে আপডেট হয়েছে।");
         await fetchAdminData();
+      } else {
+        setFeedback(data.error || "আপডেট করা যায়নি।");
       }
     } finally {
       setActionLoading(null);
     }
   };
 
-  const handleDelete = async (targetType: "biodata" | "user", id: string) => {
+  const handleDelete = async (
+    targetType: "biodata" | "user" | "premiumRequest",
+    id: string
+  ) => {
     if (!confirm("আপনি কি নিশ্চিতভাবে এটি স্থায়ীভাবে মুছে ফেলতে চান?")) return;
     setActionLoading(id);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/admin?targetType=${targetType}&id=${id}`, {
         method: "DELETE",
       });
       if (res.ok) {
+        setFeedback("সফলভাবে মুছে ফেলা হয়েছে।");
         await fetchAdminData();
       }
     } finally {
@@ -122,12 +162,15 @@ export default function AdminDashboardPage() {
 
   const filteredBiodatas = biodatas.filter((b) => {
     const currentStatus = b.status || "pending";
-    const matchesStatus = statusFilter === "all" || currentStatus === statusFilter;
+    const matchesStatus =
+      statusFilter === "all" || currentStatus === statusFilter;
     const matchesSearch =
       !searchQuery.trim() ||
       (b.fullName || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (b.district || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (b.profession || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (b.profession || "")
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
       (b.biodataCode || "").toLowerCase().includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
   });
@@ -141,12 +184,29 @@ export default function AdminDashboardPage() {
     );
   });
 
+  const filteredPremiumRequests = premiumRequests.filter((r) => {
+    const matchesStatus =
+      statusFilter === "all" || (r.status || "pending") === statusFilter;
+    const matchesSearch =
+      !searchQuery.trim() ||
+      (r.userName || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.userEmail || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.senderPhone || "")
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
+      (r.trxId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (r.planName || "").toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
   if (loading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
         <div className="text-center space-y-2">
           <div className="w-10 h-10 border-4 border-[#084d22] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-stone-600 font-medium">অ্যাডমিন ড্যাশবোর্ড লোড হচ্ছে...</p>
+          <p className="text-stone-600 font-medium">
+            অ্যাডমিন ড্যাশবোর্ড লোড হচ্ছে...
+          </p>
         </div>
       </div>
     );
@@ -156,7 +216,9 @@ export default function AdminDashboardPage() {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-md border border-red-200 p-6 text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-700">অ্যাক্সেস অনুমোদিত নয়</h2>
+          <h2 className="text-xl font-bold text-red-700">
+            অ্যাক্সেস অনুমোদিত নয়
+          </h2>
           <p className="text-sm text-stone-600">{error}</p>
           <div className="flex justify-center gap-3">
             <button
@@ -205,9 +267,15 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+      <main className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+        {feedback && (
+          <div className="bg-emerald-50 border border-emerald-200 text-[#084d22] text-sm font-semibold px-4 py-3 rounded-xl">
+            {feedback}
+          </div>
+        )}
+
         {/* Stats Cards */}
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <section className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
             <p className="text-xs text-stone-500 font-medium">মোট ইউজার</p>
             <p className="text-2xl font-extrabold text-stone-900 mt-1">
@@ -218,6 +286,14 @@ export default function AdminDashboardPage() {
             <p className="text-xs text-amber-700 font-medium">প্রিমিয়াম মেম্বার</p>
             <p className="text-2xl font-extrabold text-amber-700 mt-1">
               {stats.premiumUsers}
+            </p>
+          </div>
+          <div className="bg-white rounded-xl p-4 border border-purple-200 shadow-sm">
+            <p className="text-xs text-purple-700 font-medium">
+              পেন্ডিং প্রিমিয়াম রিকোয়েস্ট
+            </p>
+            <p className="text-2xl font-extrabold text-purple-700 mt-1">
+              {stats.pendingPremiumRequests ?? 0}
             </p>
           </div>
           <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
@@ -232,8 +308,10 @@ export default function AdminDashboardPage() {
               {stats.pendingBiodatas}
             </p>
           </div>
-          <div className="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm col-span-2 lg:col-span-1">
-            <p className="text-xs text-emerald-700 font-medium">অ্যাপ্রুভড বায়োডাটা</p>
+          <div className="bg-white rounded-xl p-4 border border-emerald-200 shadow-sm">
+            <p className="text-xs text-emerald-700 font-medium">
+              অ্যাপ্রুভড বায়োডাটা
+            </p>
             <p className="text-2xl font-extrabold text-emerald-700 mt-1">
               {stats.approvedBiodatas}
             </p>
@@ -243,16 +321,32 @@ export default function AdminDashboardPage() {
         {/* Tabs & Search */}
         <section className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-stone-200 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => setActiveTab("biodatas")}
+                onClick={() => {
+                  setActiveTab("biodatas");
+                  setStatusFilter("all");
+                }}
                 className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
                   activeTab === "biodatas"
                     ? "bg-[#084d22] text-white"
                     : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                 }`}
               >
-                বায়োডাটা ম্যানেজমেন্ট ({biodatas.length})
+                বায়োডাটা ({biodatas.length})
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab("premium");
+                  setStatusFilter("all");
+                }}
+                className={`px-4 py-2 rounded-lg text-sm font-bold transition cursor-pointer ${
+                  activeTab === "premium"
+                    ? "bg-[#084d22] text-white"
+                    : "bg-stone-100 text-stone-700 hover:bg-stone-200"
+                }`}
+              >
+                প্রিমিয়াম রিকোয়েস্ট ({premiumRequests.length})
               </button>
               <button
                 onClick={() => setActiveTab("users")}
@@ -262,12 +356,12 @@ export default function AdminDashboardPage() {
                     : "bg-stone-100 text-stone-700 hover:bg-stone-200"
                 }`}
               >
-                ইউজার ও প্রিমিয়াম ({users.length})
+                ইউজার ({users.length})
               </button>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              {activeTab === "biodatas" && (
+              {(activeTab === "biodatas" || activeTab === "premium") && (
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -283,11 +377,125 @@ export default function AdminDashboardPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="নাম, কোড, পেশা, জেলা বা ইমেইল দিয়ে খুঁজুন..."
+                placeholder="নাম, TrxID, ফোন, কোড বা ইমেইল খুঁজুন..."
                 className="h-10 rounded-lg border border-stone-300 px-3.5 text-sm w-full sm:w-64"
               />
             </div>
           </div>
+
+          {/* Premium Requests Table */}
+          {activeTab === "premium" && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-stone-100 text-stone-700 text-xs uppercase border-b border-stone-200">
+                    <th className="py-3 px-4">ইউজার</th>
+                    <th className="py-3 px-4">প্যাকেজ ও ক্রেডিট</th>
+                    <th className="py-3 px-4">পেমেন্ট তথ্য</th>
+                    <th className="py-3 px-4">স্ট্যাটাস</th>
+                    <th className="py-3 px-4">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200 text-sm">
+                  {filteredPremiumRequests.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-8 text-center text-stone-500"
+                      >
+                        কোনো প্রিমিয়াম রিকোয়েস্ট পাওয়া যায়নি।
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPremiumRequests.map((r) => {
+                      const st = r.status || "pending";
+                      return (
+                        <tr key={r._id} className="hover:bg-stone-50">
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-stone-900">
+                              {r.userName}
+                            </div>
+                            <div className="text-xs text-stone-500">
+                              {r.userEmail}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-stone-800">
+                            <div className="font-bold text-[#084d22]">
+                              {r.planName}
+                            </div>
+                            <div className="text-xs text-stone-600">
+                              ৳{r.price} • {r.credits}টি বায়োডাটা •{" "}
+                              {r.durationDays} দিন
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-stone-800">
+                            <div className="text-xs font-semibold uppercase">
+                              {r.paymentMethod} • {r.senderPhone}
+                            </div>
+                            <div className="text-xs font-mono font-bold text-stone-900 mt-0.5">
+                              TrxID: {r.trxId}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                                st === "approved"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : st === "rejected"
+                                  ? "bg-red-100 text-red-700"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {st.toUpperCase()}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {st !== "approved" && (
+                                <button
+                                  disabled={actionLoading === r._id}
+                                  onClick={() =>
+                                    handleUpdate("premiumRequest", r._id, {
+                                      status: "approved",
+                                    })
+                                  }
+                                  className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Approve & Add Credits
+                                </button>
+                              )}
+                              {st !== "rejected" && (
+                                <button
+                                  disabled={actionLoading === r._id}
+                                  onClick={() =>
+                                    handleUpdate("premiumRequest", r._id, {
+                                      status: "rejected",
+                                    })
+                                  }
+                                  className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                              <button
+                                disabled={actionLoading === r._id}
+                                onClick={() =>
+                                  handleDelete("premiumRequest", r._id)
+                                }
+                                className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Biodatas Table */}
           {activeTab === "biodatas" && (
@@ -305,7 +513,10 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-stone-200 text-sm">
                   {filteredBiodatas.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-stone-500">
+                      <td
+                        colSpan={5}
+                        className="py-8 text-center text-stone-500"
+                      >
                         কোনো বায়োডাটা পাওয়া যায়নি।
                       </td>
                     </tr>
@@ -440,14 +651,17 @@ export default function AdminDashboardPage() {
                     <th className="py-3 px-4">নাম ও ফোন</th>
                     <th className="py-3 px-4">ইমেইল</th>
                     <th className="py-3 px-4">রোল</th>
-                    <th className="py-3 px-4">মেম্বারশিপ ও ভেরিফিকেশন</th>
+                    <th className="py-3 px-4">মেম্বারশিপ ও ক্রেডিট</th>
                     <th className="py-3 px-4">অ্যাকশন</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200 text-sm">
                   {filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-stone-500">
+                      <td
+                        colSpan={5}
+                        className="py-8 text-center text-stone-500"
+                      >
                         কোনো ইউজার পাওয়া যায়নি।
                       </td>
                     </tr>
@@ -455,7 +669,9 @@ export default function AdminDashboardPage() {
                     filteredUsers.map((u) => (
                       <tr key={u._id} className="hover:bg-stone-50">
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-stone-900">{u.fullName}</div>
+                          <div className="font-bold text-stone-900">
+                            {u.fullName}
+                          </div>
                           <div className="text-xs text-stone-500">
                             {u.phone || "-"} •{" "}
                             {u.gender === "groom" ? "পাত্র" : "পাত্রী"}
@@ -481,7 +697,9 @@ export default function AdminDashboardPage() {
                                 : "bg-stone-100 text-stone-600"
                             }`}
                           >
-                            {u.isPremium ? "PREMIUM" : "FREE"}
+                            {u.isPremium
+                              ? `PREMIUM (${u.contactCredits ?? 0} ক্রেডিট)`
+                              : "FREE"}
                           </span>
                           {u.isVerified && (
                             <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-700">
@@ -496,6 +714,9 @@ export default function AdminDashboardPage() {
                               onClick={() =>
                                 handleUpdate("user", u._id, {
                                   isPremium: !u.isPremium,
+                                  contactCredits: !u.isPremium
+                                    ? Math.max(3, u.contactCredits || 0)
+                                    : 0,
                                 })
                               }
                               className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"

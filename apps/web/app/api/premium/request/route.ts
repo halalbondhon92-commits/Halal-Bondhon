@@ -1,0 +1,96 @@
+import { NextResponse } from "next/server";
+import { dbConnect } from "@/lib/db";
+import { getSession } from "@/lib/auth";
+import PremiumRequest from "@/models/PremiumRequest";
+
+const PLAN_CONFIG = {
+  basic: {
+    name: "স্টার্টার প্যাক (৳৪৯৯)",
+    price: 499,
+    credits: 3,
+    durationDays: 30,
+  },
+  standard: {
+    name: "প্লাস মেম্বারশিপ (৳৯৯৯)",
+    price: 999,
+    credits: 6,
+    durationDays: 90,
+  },
+  guardian: {
+    name: "ফ্যামিলি / গার্ডিয়ান প্যাক (৳১,৭৯৯)",
+    price: 1799,
+    credits: 10,
+    durationDays: 180,
+  },
+} as const;
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session?.userId) {
+      return NextResponse.json(
+        { message: "মেম্বারশিপ নিতে আগে লগইন করুন।" },
+        { status: 401 }
+      );
+    }
+
+    const { planId, paymentMethod, senderPhone, trxId } = await req.json();
+
+    if (!planId || !(planId in PLAN_CONFIG)) {
+      return NextResponse.json(
+        { message: "সঠিক প্যাকেজ নির্বাচন করুন।" },
+        { status: 400 }
+      );
+    }
+
+    if (!senderPhone?.trim() || !trxId?.trim()) {
+      return NextResponse.json(
+        { message: "পেমেন্ট নম্বর এবং Transaction ID দিন।" },
+        { status: 400 }
+      );
+    }
+
+    await dbConnect();
+
+    const duplicateTrx = await PremiumRequest.findOne({
+      trxId: trxId.trim(),
+    });
+    if (duplicateTrx) {
+      return NextResponse.json(
+        { message: "এই Transaction ID ইতিমধ্যে জমা দেওয়া হয়েছে।" },
+        { status: 400 }
+      );
+    }
+
+    const plan = PLAN_CONFIG[planId as keyof typeof PLAN_CONFIG];
+
+    const created = await PremiumRequest.create({
+      userId: session.userId,
+      userEmail: session.email,
+      userName: session.fullName || session.email,
+      planId,
+      planName: plan.name,
+      price: plan.price,
+      credits: plan.credits,
+      durationDays: plan.durationDays,
+      paymentMethod: paymentMethod || "bkash",
+      senderPhone: senderPhone.trim(),
+      trxId: trxId.trim(),
+      status: "pending",
+    });
+
+    return NextResponse.json(
+      {
+        message: `জাযাকাল্লাহ খায়ের! "${plan.name}" প্যাকেজের রিকোয়েস্ট জমা হয়েছে (TrxID: ${trxId.trim()})। অ্যাডমিন যাচাই করলে আপনার অ্যাকাউন্টে ${plan.credits}টি বায়োডাটার নম্বর দেখার সুবিধা চালু হয়ে যাবে।`,
+        request: created,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Premium Request Error:", error);
+    return NextResponse.json(
+      { message: "সার্ভারে সমস্যা হয়েছে, আবার চেষ্টা করুন।" },
+      { status: 500 }
+    );
+  }
+}

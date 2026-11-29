@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import HalalBondhonHeader from "@/components/HalalBondhonHeader";
 import HalalBondhonFooter from "@/components/HalalBondhonFooter";
 import type { Lang } from "@/lib/dictionary";
@@ -13,7 +14,7 @@ interface PlanItem {
   duration: { bn: string; en: string };
   badge?: { bn: string; en: string };
   highlighted?: boolean;
-  features: { bn: string; en: string }[];
+  features: { bn: string[]; en: string[] };
 }
 
 const plans: PlanItem[] = [
@@ -21,67 +22,68 @@ const plans: PlanItem[] = [
     id: "basic",
     name: { bn: "স্টার্টার প্যাক", en: "Starter Pack" },
     price: { bn: "৳৪৯৯", en: "৳499" },
-    duration: { bn: "৩০ দিনের মেয়াদ", en: "30 Days Validity" },
+    duration: { bn: "৩০ দিনের মেয়াদ", en: "30 Days Validity" },
     features: {
       bn: [
-        "১০টি বায়োডাটার অভিভাবক যোগাযোগ নম্বর দেখা",
-        "পছন্দের বায়োডাটা শর্টলিস্ট ও সেভ সুবিধা",
-        "জেলা ও পেশা অনুযায়ী অ্যাডভান্সড ফিল্টার",
+        "৩টি বায়োডাটার নিজের ও অভিভাবকের নম্বর দেখা",
+        "পছন্দের বায়োডাটা শর্টলিস্ট ও সেভ সুবিধা",
+        "জেলা ও পেশা অনুযায়ী অ্যাডভান্সড ফিল্টার",
         "সাধারণ সাপোর্ট সুবিধা",
       ],
       en: [
-        "View guardian contact numbers for 10 biodatas",
+        "View personal & guardian contact numbers for 3 biodatas",
         "Shortlist and save preferred biodatas",
         "Advanced filters by district & profession",
         "Standard support access",
       ],
-    } as unknown as { bn: string; en: string }[],
+    },
   },
   {
     id: "standard",
     name: { bn: "প্লাস মেম্বারশিপ", en: "Plus Membership" },
     price: { bn: "৳৯৯৯", en: "৳999" },
-    duration: { bn: "৯০ দিনের মেয়াদ", en: "90 Days Validity" },
-    badge: { bn: "সবচেয়ে জনপ্রিয়", en: "Most Popular" },
+    duration: { bn: "৯০ দিনের মেয়াদ", en: "90 Days Validity" },
+    badge: { bn: "সবচেয়ে জনপ্রিয়", en: "Most Popular" },
     highlighted: true,
     features: {
       bn: [
-        "৩০টি বায়োডাটার অভিভাবক যোগাযোগ নম্বর দেখা",
-        "আপনার বায়োডাটাকে প্রাধান্য দিয়ে হাইলাইট করা",
-        "পাত্র/পাত্রীর পরিবারের সাথে শালীন যোগাযোগ সমন্বয়",
-        "দ্রুত কাস্টমার কেয়ার সাপোর্ট",
+        "৬টি বায়োডাটার নিজের ও অভিভাবকের নম্বর দেখা",
+        "আপনার বায়োডাটাকে প্রাধান্য দিয়ে হাইলাইট করা",
+        "পাত্র/পাত্রীর পরিবারের সাথে শালীন যোগাযোগ সমন্বয়",
+        "দ্রুত কাস্টমার কেয়ার সাপোর্ট",
       ],
       en: [
-        "View guardian contact numbers for 30 biodatas",
+        "View personal & guardian contact numbers for 6 biodatas",
         "Highlighted visibility for your biodata",
         "Respectful family-led match coordination",
         "Priority customer support",
       ],
-    } as unknown as { bn: string; en: string }[],
+    },
   },
   {
     id: "guardian",
-    name: { bn: "ফ্যামিলি / গার্ডিয়ান প্যাক", en: "Family / Guardian Pack" },
+    name: { bn: "ফ্যামিলি / গার্ডিয়ান প্যাক", en: "Family / Guardian Pack" },
     price: { bn: "৳১,৭৯৯", en: "৳1,799" },
-    duration: { bn: "১৮০ দিনের মেয়াদ", en: "180 Days Validity" },
+    duration: { bn: "১৮০ দিনের মেয়াদ", en: "180 Days Validity" },
     features: {
       bn: [
-        "৬০টি বায়োডাটার অভিভাবক যোগাযোগ নম্বর দেখা",
-        "অভিভাবক ও ওয়ালির মাধ্যমে সরাসরি কথা বলার গাইডলাইন",
-        "সকল বায়োডাটায় আনলিমিটেড শর্টলিস্ট সুবিধা",
-        "ডেডিকেটেড সাপোর্ট ও সহায়তা",
+        "১০টি বায়োডাটার নিজের ও অভিভাবকের নম্বর দেখা",
+        "অভিভাবক ও ওয়ালির মাধ্যমে সরাসরি কথা বলার গাইডলাইন",
+        "সকল বায়োডাটায় আনলিমিটেড শর্টলিস্ট সুবিধা",
+        "ডেডিকেটেড সাপোর্ট ও সহায়তা",
       ],
       en: [
-        "View guardian contact numbers for 60 biodatas",
+        "View personal & guardian contact numbers for 10 biodatas",
         "Guidance for direct guardian & wali communication",
         "Unlimited shortlist across all biodatas",
         "Dedicated support assistance",
       ],
-    } as unknown as { bn: string; en: string }[],
+    },
   },
 ];
 
 export default function PremiumPage() {
+  const router = useRouter();
   const [lang, setLang] = useState<Lang>("bn");
   const [selectedPlan, setSelectedPlan] = useState<PlanItem>(plans[1]!);
   const [paymentMethod, setPaymentMethod] = useState<"bkash" | "nagad" | "bank">(
@@ -89,10 +91,11 @@ export default function PremiumPage() {
   );
   const [senderPhone, setSenderPhone] = useState("");
   const [trxId, setTrxId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleRequestSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setSubmittedMessage(null);
@@ -106,18 +109,43 @@ export default function PremiumPage() {
       return;
     }
 
-    setSubmittedMessage(
-      lang === "bn"
-        ? `জাযাকাল্লাহ খায়ের! "${selectedPlan.name.bn}" (${selectedPlan.price.bn}) প্যাকেজের জন্য আপনার রিকোয়েস্ট গ্রহণ করা হয়েছে (TrxID: ${trxId.trim()})। যাচাই শেষে অ্যাকাউন্ট আপডেট করা হবে।`
-        : `Request received for "${selectedPlan.name.en}" (${selectedPlan.price.en}) with TrxID: ${trxId.trim()}. Your account will be updated after verification.`
-    );
-    setSenderPhone("");
-    setTrxId("");
-  };
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/premium/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: selectedPlan.id,
+          paymentMethod,
+          senderPhone: senderPhone.trim(),
+          trxId: trxId.trim(),
+        }),
+      });
 
-  const getPlanFeatures = (plan: PlanItem): string[] => {
-    const raw = plan.features as unknown as { bn: string[]; en: string[] };
-    return raw[lang] || raw.bn;
+      const data = await res.json();
+
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+
+      if (!res.ok) {
+        setErrorMessage(data.message || "রিকোয়েস্ট পাঠানো যায়নি।");
+        return;
+      }
+
+      setSubmittedMessage(data.message);
+      setSenderPhone("");
+      setTrxId("");
+    } catch {
+      setErrorMessage(
+        lang === "bn"
+          ? "নেটওয়ার্ক সমস্যা হয়েছে, আবার চেষ্টা করুন।"
+          : "Network error. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -148,7 +176,7 @@ export default function PremiumPage() {
 
             <p className="text-xs sm:text-base text-emerald-100 max-w-2xl mx-auto">
               {lang === "bn"
-                ? "সঠিক জীবনসঙ্গী খুঁজে পেতে আপনার প্রয়োজন অনুযায়ী প্রিমিয়াম প্যাকেজ নির্বাচন করুন।"
+                ? "সঠিক জীবনসঙ্গী খুঁজে পেতে আপনার প্রয়োজন অনুযায়ী প্রিমিয়াম প্যাকেজ নির্বাচন করুন।"
                 : "Choose a membership plan that fits your search for a compatible life partner."}
             </p>
           </div>
@@ -159,7 +187,7 @@ export default function PremiumPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
             {plans.map((plan) => {
               const isSelected = selectedPlan.id === plan.id;
-              const features = getPlanFeatures(plan);
+              const features = plan.features[lang] || plan.features.bn;
 
               return (
                 <div
@@ -236,7 +264,7 @@ export default function PremiumPage() {
               <div>
                 <h2 className="text-xl font-extrabold text-[#0b5d2b]">
                   {lang === "bn"
-                    ? "মেম্বারশিপ সক্রিয়করণ ফর্ম"
+                    ? "মেম্বারশিপ সক্রিয়করণ ফর্ম"
                     : "Membership Activation Request"}
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-600 mt-0.5">
@@ -250,7 +278,7 @@ export default function PremiumPage() {
                 href="/biodatas"
                 className="text-xs font-bold text-[#0b5d2b] hover:underline"
               >
-                {lang === "bn" ? "বায়োডাটা দেখুন →" : "Browse Biodatas →"}
+                {lang === "bn" ? "বায়োডাটা দেখুন →" : "Browse Biodatas →"}
               </Link>
             </div>
 
@@ -303,7 +331,7 @@ export default function PremiumPage() {
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">
                     {lang === "bn"
-                      ? "যে নম্বর থেকে টাকা পাঠিয়েছেন *"
+                      ? "যে নম্বর থেকে টাকা পাঠিয়েছেন *"
                       : "Sender Phone Number *"}
                   </label>
                   <input
@@ -333,11 +361,16 @@ export default function PremiumPage() {
 
               <button
                 type="submit"
-                className="w-full sm:w-auto px-7 h-11 rounded-xl bg-[#0b5d2b] hover:bg-[#084721] text-white font-bold text-sm transition cursor-pointer"
+                disabled={submitting}
+                className="w-full sm:w-auto px-7 h-11 rounded-xl bg-[#0b5d2b] hover:bg-[#084721] text-white font-bold text-sm transition disabled:opacity-60 cursor-pointer"
               >
-                {lang === "bn"
-                  ? "মেম্বারশিপ রিকোয়েস্ট জমা দিন"
-                  : "Submit Membership Request"}
+                {submitting
+                  ? lang === "bn"
+                    ? "জমা হচ্ছে..."
+                    : "Submitting..."
+                  : lang === "bn"
+                    ? "মেম্বারশিপ রিকোয়েস্ট জমা দিন"
+                    : "Submit Membership Request"}
               </button>
             </form>
           </div>

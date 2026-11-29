@@ -1,29 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
 import { dbConnect } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import User from "@/models/User";
 import Biodata from "@/models/Biodata";
-
-interface JwtPayload {
-  userId: string;
-  email: string;
-  role?: string;
-}
+import PremiumRequest from "@/models/PremiumRequest";
 
 async function verifyAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token")?.value;
-  if (!token) return null;
-
   try {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) return null;
+    const session = await getSession();
+    if (!session) return null;
 
-    const decoded = jwt.verify(token, secret) as JwtPayload;
     await dbConnect();
 
-    const adminUser = await User.findById(decoded.userId).lean();
+    const s = session as {
+      userId?: string;
+      id?: string;
+      sub?: string;
+      email?: string;
+    };
+    const sessionUserId = s.userId || s.id || s.sub;
+    const sessionEmail = s.email;
+
+    let adminUser = null;
+    if (sessionUserId) {
+      adminUser = await User.findById(sessionUserId).lean();
+    }
+    if (!adminUser && sessionEmail) {
+      adminUser = await User.findOne({
+        email: sessionEmail.toLowerCase().trim(),
+      }).lean();
+    }
+
     if (!adminUser || (adminUser as { role?: string }).role !== "admin") {
       return null;
     }
@@ -43,9 +50,10 @@ export async function GET() {
     );
   }
 
-  const [users, biodatas] = await Promise.all([
+  const [users, biodatas, premiumRequests] = await Promise.all([
     User.find({}).select("-password").sort({ createdAt: -1 }).lean(),
     Biodata.find({}).sort({ createdAt: -1 }).lean(),
+    PremiumRequest.find({}).sort({ createdAt: -1 }).lean(),
   ]);
 
   const stats = {
@@ -59,9 +67,12 @@ export async function GET() {
     approvedBiodatas: biodatas.filter(
       (b: { status?: string }) => b.status === "approved"
     ).length,
+    pendingPremiumRequests: premiumRequests.filter(
+      (r: { status?: string }) => (r.status || "pending") === "pending"
+    ).length,
   };
 
-  return NextResponse.json({ stats, users, biodatas });
+  return NextResponse.json({ stats, users, biodatas, premiumRequests });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -103,6 +114,61 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: "User updated", item: updated });
     }
 
+    if (targetType === "premiumRequest") {
+      const requestDoc = await PremiumRequest.findById(id);
+      if (!requestDoc) {
+        return NextResponse.json(
+          { error: "Premium request not found" },
+          { status: 404 }
+        );
+      }
+
+      const nextStatus = updates.status as "pending" | "approved" | "rejected";
+      if (!["pending", "approved", "rejected"].includes(nextStatus)) {
+        return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+      }
+
+      // প্রথমবার Approve করলে ইউজারকে প্যাকেজের ক্রেডিট ও মেয়াদ দেওয়া হবে
+      if (nextStatus === "approved" && requestDoc.status !== "approved") {
+        const user = await User.findById(requestDoc.userId);
+        if (!user) {
+          return NextResponse.json(
+            { error: "Associated user not found" },
+            { status: 404 }
+          );
+        }
+
+        const now = new Date();
+        const currentExpiry =
+          user.premiumExpiresAt && new Date(user.premiumExpiresAt) > now
+            ? new Date(user.premiumExpiresAt)
+            : now;
+
+        const newExpiry = new Date(
+          currentExpiry.getTime() +
+            Number(requestDoc.durationDays || 30) * 24 * 60 * 60 * 1000
+        );
+
+        user.isPremium = true;
+        user.premiumPlan = requestDoc.planId;
+        user.contactCredits =
+          Number(user.contactCredits || 0) + Number(requestDoc.credits || 0);
+        user.premiumExpiresAt = newExpiry;
+        await user.save();
+      }
+
+      requestDoc.status = nextStatus;
+      await requestDoc.save();
+
+      return NextResponse.json({
+        message:
+          nextStatus === "approved"
+            ? "Premium membership approved & credits added"
+            : "Premium request updated",
+        item: requestDoc,
+      });
+    }
+
     return NextResponse.json({ error: "Unknown targetType" }, { status: 400 });
   } catch (err: unknown) {
     return NextResponse.json(
@@ -138,6 +204,11 @@ export async function DELETE(req: NextRequest) {
     if (targetType === "user") {
       await User.findByIdAndDelete(id);
       return NextResponse.json({ message: "User deleted" });
+    }
+
+    if (targetType === "premiumRequest") {
+      await PremiumRequest.findByIdAndDelete(id);
+      return NextResponse.json({ message: "Premium request deleted" });
     }
 
     return NextResponse.json({ error: "Invalid targetType" }, { status: 400 });

@@ -44,7 +44,6 @@ function CreateBiodataContent() {
 
   const [lang, setLang] = useState<Lang>("bn");
   const [loading, setLoading] = useState(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -61,11 +60,12 @@ function CreateBiodataContent() {
     district: "খুলনা",
     thana: "",
     village: "",
+    ownPhone: "",
+    guardianPhone: "",
     fatherProfession: "",
     brothersCount: "1",
     sistersCount: "1",
     financialDetails: "",
-    photoUrl: "",
   });
 
   // Load user session defaults & existing biodata
@@ -104,11 +104,12 @@ function CreateBiodataContent() {
               district: b.district || "খুলনা",
               thana: b.thana || "",
               village: b.village || "",
+              ownPhone: b.ownPhone || "",
+              guardianPhone: b.guardianPhone || "",
               fatherProfession: b.fatherProfession || "",
               brothersCount: String(b.brothersCount ?? 0),
               sistersCount: String(b.sistersCount ?? 0),
               financialDetails: b.financialDetails || "",
-              photoUrl: b.photoUrl || "",
             });
           }
         }
@@ -119,36 +120,6 @@ function CreateBiodataContent() {
 
     initData();
   }, [router]);
-
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingPhoto(true);
-    setError(null);
-
-    try {
-      const fd = new FormData();
-      fd.append("photo", file);
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: fd,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || "ছবি আপলোড ব্যর্থ হয়েছে।");
-        return;
-      }
-
-      setForm((prev) => ({ ...prev, photoUrl: data.url }));
-    } catch {
-      setError("ছবি আপলোড করার সময় সমস্যা হয়েছে।");
-    } finally {
-      setUploadingPhoto(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,48 +230,6 @@ function CreateBiodataContent() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-8">
-            {/* Photo Upload Box */}
-            <div className="bg-[#f9fbf9] border border-dashed border-[#0b5d2b]/40 rounded-xl p-5 flex flex-col sm:flex-row items-center gap-5">
-              <div className="w-28 h-28 rounded-xl border-2 border-emerald-200 bg-white overflow-hidden flex items-center justify-center shrink-0">
-                {form.photoUrl ? (
-                  <img
-                    src={form.photoUrl}
-                    alt="Biodata Preview"
-                    className="w-full h-full object-cover object-top"
-                  />
-                ) : (
-                  <span className="text-xs !text-black text-center px-2">
-                    {lang === "bn" ? "ছবির প্রিভিউ" : "Photo Preview"}
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-2 text-center sm:text-left">
-                <label className="block text-sm font-bold text-[#0b5d2b]">
-                  {lang === "bn" ? "বায়োডাটার ছবি আপলোড করুন" : "Upload Biodata Photo"}
-                </label>
-                <p className="text-xs !text-black">
-                  {lang === "bn"
-                    ? "শোভন ও স্পষ্ট ছবি দিন (JPG, PNG বা WebP — সর্বোচ্চ ৩ মেগাবাইট)"
-                    : "Upload a clear, modest photo (JPG, PNG, WebP — max 3MB)"}
-                </p>
-                <div className="pt-1">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoChange}
-                    disabled={uploadingPhoto}
-                    className="text-xs !text-black file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#0b5d2b] file:text-white hover:file:bg-[#084721] cursor-pointer"
-                  />
-                </div>
-                {uploadingPhoto && (
-                  <p className="text-xs font-semibold text-[#0b5d2b]">
-                    {lang === "bn" ? "ছবি আপলোড হচ্ছে..." : "Uploading photo..."}
-                  </p>
-                )}
-              </div>
-            </div>
-
             {/* Section 1: Basic Info */}
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
@@ -557,12 +486,76 @@ function CreateBiodataContent() {
               </div>
             </div>
 
-            {/* Section 4: Family & Financial Info */}
+            {/* Section 4: Contact Numbers (Hidden unless Premium) */}
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
+                  {lang === "bn"
+                    ? "৪. যোগাযোগের নম্বর (গোপনীয় — প্রিমিয়াম ছাড়া দেখা যাবে না)"
+                    : "4. Contact Numbers (Private — Hidden without Premium)"}
+                </h2>
+                <span className="text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full">
+                  {lang === "bn" ? "🔒 প্রিমিয়াম সুরক্ষিত" : "🔒 Premium Protected"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold !text-black mb-1">
+                    {lang === "bn" ? "নিজের মোবাইল নম্বর *" : "Your Mobile Number *"}
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={form.ownPhone}
+                    onChange={(e) =>
+                      setForm({ ...form, ownPhone: e.target.value })
+                    }
+                    placeholder={lang === "bn" ? "01XXXXXXXXX" : "01XXXXXXXXX"}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold !text-black mb-1">
+                    {lang === "bn"
+                      ? "অভিভাবকের মোবাইল নম্বর *"
+                      : "Guardian Mobile Number *"}
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={form.guardianPhone}
+                    onChange={(e) =>
+                      setForm({ ...form, guardianPhone: e.target.value })
+                    }
+                    placeholder={lang === "bn" ? "01XXXXXXXXX" : "01XXXXXXXXX"}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 text-xs text-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>
+                  {lang === "bn"
+                    ? "বায়োডাটা প্রকাশিত হলে অন্য সদস্যদের কাছে এই নম্বরগুলো হাইড থাকবে; নম্বর দেখতে চাইলে প্রিমিয়াম মেম্বারশিপ নিতে বলবে।"
+                    : "Once published, these numbers stay hidden from other members and prompt them to get a premium membership to view."}
+                </span>
+                <Link
+                  href="/premium"
+                  className="shrink-0 font-bold text-[#0b5d2b] hover:underline"
+                >
+                  {lang === "bn" ? "প্রিমিয়াম দেখুন →" : "View Premium →"}
+                </Link>
+              </div>
+            </div>
+
+            {/* Section 5: Family & Financial Info */}
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
                 {lang === "bn"
-                  ? "৪. পারিবারিক ও আর্থিক তথ্য"
-                  : "4. Family & Financial Information"}
+                  ? "৫. পারিবারিক ও আর্থিক তথ্য"
+                  : "5. Family & Financial Information"}
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -645,7 +638,7 @@ function CreateBiodataContent() {
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
-                disabled={loading || uploadingPhoto}
+                disabled={loading}
                 className="w-full sm:w-auto px-8 h-12 rounded-xl bg-[#0b5d2b] hover:bg-[#084721] text-white font-bold text-sm sm:text-base shadow-sm transition disabled:opacity-60 cursor-pointer"
               >
                 {loading

@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import jwt from "jsonwebtoken";
 import { dbConnect } from "@/lib/db";
 import User from "@/models/User";
+import { createSession } from "@/lib/auth";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const gender = searchParams.get("state") === "bride" ? "bride" : "groom";
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || req.nextUrl.origin;
+  const baseUrl = req.nextUrl.origin;
 
   if (!code) {
     return NextResponse.redirect(`${baseUrl}/register?error=google_failed`);
   }
 
   try {
-    const tokenRes = await fetch("[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)", {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -28,50 +28,44 @@ export async function GET(req: NextRequest) {
 
     const tokenData = await tokenRes.json();
     if (!tokenData.access_token) {
+      console.error("Google Token Error:", tokenData);
       return NextResponse.redirect(`${baseUrl}/register?error=token_failed`);
     }
 
-    const profileRes = await fetch("[https://www.googleapis.com/oauth2/v2/userinfo](https://www.googleapis.com/oauth2/v2/userinfo)", {
+    const profileRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
     });
     const profile = await profileRes.json();
 
+    if (!profile.email) {
+      return NextResponse.redirect(`${baseUrl}/register?error=no_email`);
+    }
+
     await dbConnect();
-    let user = await User.findOne({ email: profile.email.toLowerCase() });
-    let isNew = false;
+    let user = await User.findOne({ email: profile.email.toLowerCase().trim() });
 
     if (!user) {
-      isNew = true;
       user = await User.create({
         fullName: profile.name || profile.email.split("@")[0],
-        email: profile.email.toLowerCase(),
+        email: profile.email.toLowerCase().trim(),
         phone: "",
         gender,
-        password: "",
         role: "user",
         isVerified: true,
       });
     }
 
-    const jwtToken = jwt.sign(
-      { userId: user._id, email: user.email, role: user.role },
-      process.env.JWT_SECRET!,
-      { expiresIn: "7d" }
-    );
-
-    const destination = isNew ? "/create-biodata?welcome=1" : "/dashboard";
-    const response = NextResponse.redirect(`${baseUrl}${destination}`);
-
-    response.cookies.set("token", jwtToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
+    await createSession({
+      userId: user._id.toString(),
+      email: user.email,
+      fullName: user.fullName,
+      gender: user.gender,
+      role: user.role,
     });
 
-    return response;
-  } catch {
+    return NextResponse.redirect(`${baseUrl}/dashboard`);
+  } catch (error) {
+    console.error("Google Callback Error:", error);
     return NextResponse.redirect(`${baseUrl}/register?error=server_error`);
   }
 }

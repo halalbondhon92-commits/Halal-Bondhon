@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import HalalBondhonHeader from "@/components/HalalBondhonHeader";
 import HalalBondhonFooter from "@/components/HalalBondhonFooter";
 import type { Lang } from "@/lib/dictionary";
 
-export default function RegisterPage() {
+function RegisterFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [lang, setLang] = useState<Lang>("bn");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +21,35 @@ export default function RegisterPage() {
     gender: "groom",
     password: "",
   });
+
+  useEffect(() => {
+    const oauthError = searchParams.get("error");
+    if (!oauthError) return;
+
+    const errorMessages: Record<string, string> = {
+      google_failed:
+        lang === "bn"
+          ? "Google অনুমোদন সম্পন্ন হয়নি, আবার চেষ্টা করুন।"
+          : "Google authorization failed. Please try again.",
+      token_failed:
+        lang === "bn"
+          ? "Google টোকেন যাচাই করা যায়নি। Client Secret ও Redirect URI চেক করুন।"
+          : "Failed to verify Google token. Check Client Secret and Redirect URI.",
+      no_email:
+        lang === "bn"
+          ? "Google অ্যাকাউন্ট থেকে ইমেইল পাওয়া যায়নি।"
+          : "Email could not be retrieved from Google account.",
+      server_error:
+        lang === "bn"
+          ? "সার্ভারে সমস্যা হয়েছে। ডাটাবেস বা সেশন কনফিগারেশন চেক করুন।"
+          : "Server error occurred. Check database or session configuration.",
+    };
+
+    setError(
+      errorMessages[oauthError] ||
+        (lang === "bn" ? `লগইন ত্রুটি: ${oauthError}` : `Auth error: ${oauthError}`)
+    );
+  }, [searchParams, lang]);
 
   const handleGoogleRegister = () => {
     window.location.href = `/api/auth/google?gender=${formData.gender}`;
@@ -64,7 +94,7 @@ export default function RegisterPage() {
         return;
       }
 
-      router.push("/create-biodata?welcome=1");
+      router.push("/dashboard");
       router.refresh();
     } catch {
       setError(
@@ -154,7 +184,7 @@ export default function RegisterPage() {
             </svg>
             <span>
               {lang === "bn"
-                ? "অটো জিমেইল দিয়ে রেজিস্টার করুন"
+                ? "অটো জিমেইল দিয়ে রেজিস্টার করুন"
                 : "Continue with Gmail"}
             </span>
           </button>
@@ -162,7 +192,7 @@ export default function RegisterPage() {
           <div className="relative flex items-center justify-center">
             <div className="border-t border-stone-200 w-full" />
             <span className="bg-white px-3 text-xs text-stone-400">
-              {lang === "bn" ? "অথবা ইমেইল দিয়ে" : "OR"}
+              {lang === "bn" ? "অথবা ইমেইল দিয়ে" : "OR"}
             </span>
             <div className="border-t border-stone-200 w-full" />
           </div>
@@ -288,5 +318,19 @@ export default function RegisterPage() {
 
       <HalalBondhonFooter lang={lang} />
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#f6f9f6] flex items-center justify-center text-[#0b5d2b] font-semibold">
+          লোড হচ্ছে...
+        </div>
+      }
+    >
+      <RegisterFormContent />
+    </Suspense>
   );
 }
