@@ -25,6 +25,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!user.password) {
+      return NextResponse.json(
+        {
+          message:
+            "এই অ্যাকাউন্টটি জিমেইল (Google) দিয়ে খোলা হয়েছে। অনুগ্রহ করে Google দিয়ে লগইন করুন।",
+        },
+        { status: 400 }
+      );
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return NextResponse.json(
