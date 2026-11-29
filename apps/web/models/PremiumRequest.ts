@@ -1,7 +1,7 @@
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface IPremiumRequest extends Document {
-  userId: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId | string;
   userEmail: string;
   userName: string;
   planId: "basic" | "standard" | "guardian";
@@ -14,6 +14,7 @@ export interface IPremiumRequest extends Document {
   trxId: string;
   status: "pending" | "approved" | "rejected";
   createdAt: Date;
+  updatedAt: Date;
 }
 
 const PremiumRequestSchema = new Schema<IPremiumRequest>(
@@ -46,5 +47,8 @@ const PremiumRequestSchema = new Schema<IPremiumRequest>(
   { timestamps: true }
 );
 
-export default mongoose.models.PremiumRequest ||
+const PremiumRequest: Model<IPremiumRequest> =
+  (mongoose.models.PremiumRequest as Model<IPremiumRequest> | undefined) ||
   mongoose.model<IPremiumRequest>("PremiumRequest", PremiumRequestSchema);
+
+export default PremiumRequest;

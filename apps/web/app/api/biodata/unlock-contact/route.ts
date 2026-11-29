@@ -4,17 +4,35 @@ import { getSession } from "@/lib/auth";
 import User from "@/models/User";
 import Biodata from "@/models/Biodata";
 
+interface SessionShape {
+  userId?: string;
+  id?: string;
+  sub?: string;
+}
+
+interface BiodataRecord {
+  _id: { toString: () => string };
+  userId?: { toString: () => string };
+  ownPhone?: string;
+  guardianPhone?: string;
+}
+
 export async function POST(req: Request) {
   try {
-    const session = await getSession();
-    if (!session?.userId) {
+    const rawSession = await getSession();
+    const session = rawSession as SessionShape | null;
+    const sessionUserId = session?.userId || session?.id || session?.sub;
+
+    if (!sessionUserId) {
       return NextResponse.json(
         { requiresLogin: true, message: "নম্বর দেখতে আগে লগইন করুন।" },
         { status: 401 }
       );
     }
 
-    const { biodataId } = await req.json();
+    const body = await req.json();
+    const biodataId = String(body?.biodataId || "").trim();
+
     if (!biodataId) {
       return NextResponse.json(
         { message: "বায়োডাটা আইডি পাওয়া যায়নি।" },
@@ -24,8 +42,9 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
-    const user = await User.findById(session.userId);
-    const biodata = await Biodata.findById(biodataId);
+    const user = await User.findById(sessionUserId);
+    const biodataDoc = await Biodata.findById(biodataId).lean();
+    const biodata = biodataDoc as BiodataRecord | null;
 
     if (!user || !biodata) {
       return NextResponse.json(
@@ -34,11 +53,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const ownPhone = biodata.ownPhone || "";
+    const guardianPhone = biodata.guardianPhone || "";
+
     // নিজের বায়োডাটা হলে ফ্রি দেখা যাবে
-    if (biodata.userId?.toString() === user._id.toString()) {
+    if (biodata.userId && biodata.userId.toString() === user._id.toString()) {
       return NextResponse.json({
-        ownPhone: biodata.ownPhone,
-        guardianPhone: biodata.guardianPhone,
+        ownPhone,
+        guardianPhone,
         remainingCredits: user.contactCredits || 0,
       });
     }
@@ -50,8 +72,8 @@ export async function POST(req: Request) {
 
     if (alreadyUnlocked) {
       return NextResponse.json({
-        ownPhone: biodata.ownPhone,
-        guardianPhone: biodata.guardianPhone,
+        ownPhone,
+        guardianPhone,
         remainingCredits: user.contactCredits || 0,
       });
     }
@@ -76,8 +98,8 @@ export async function POST(req: Request) {
     await user.save();
 
     return NextResponse.json({
-      ownPhone: biodata.ownPhone,
-      guardianPhone: biodata.guardianPhone,
+      ownPhone,
+      guardianPhone,
       remainingCredits: user.contactCredits,
     });
   } catch (error) {

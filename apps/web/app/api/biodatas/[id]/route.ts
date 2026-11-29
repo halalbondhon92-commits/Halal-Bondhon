@@ -8,6 +8,20 @@ import User from "@/models/User";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+interface SessionShape {
+  userId?: string;
+  id?: string;
+  sub?: string;
+}
+
+interface BiodataRecord {
+  _id: { toString: () => string };
+  userId?: { toString: () => string };
+  ownPhone?: string;
+  guardianPhone?: string;
+  [key: string]: unknown;
+}
+
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
@@ -16,13 +30,15 @@ export async function GET(
     const { id } = await context.params;
     await dbConnect();
 
-    let biodata = null;
+    let rawBiodata: unknown = null;
     if (mongoose.Types.ObjectId.isValid(id)) {
-      biodata = await Biodata.findById(id).lean();
+      rawBiodata = await Biodata.findById(id).lean();
     }
-    if (!biodata) {
-      biodata = await Biodata.findOne({ biodataCode: id }).lean();
+    if (!rawBiodata) {
+      rawBiodata = await Biodata.findOne({ biodataCode: id }).lean();
     }
+
+    const biodata = rawBiodata as BiodataRecord | null;
 
     if (!biodata) {
       return NextResponse.json(
@@ -31,12 +47,15 @@ export async function GET(
       );
     }
 
-    const session = await getSession();
+    const rawSession = await getSession();
+    const session = rawSession as SessionShape | null;
+    const sessionUserId = session?.userId || session?.id || session?.sub;
+
     let isContactUnlocked = false;
     let remainingCredits = 0;
 
-    if (session?.userId) {
-      const currentUser = await User.findById(session.userId).lean();
+    if (sessionUserId) {
+      const currentUser = await User.findById(sessionUserId).lean();
       if (currentUser) {
         remainingCredits = currentUser.contactCredits || 0;
 

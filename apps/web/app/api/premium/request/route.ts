@@ -24,17 +24,32 @@ const PLAN_CONFIG = {
   },
 } as const;
 
+interface SessionShape {
+  userId?: string;
+  id?: string;
+  sub?: string;
+  email?: string;
+  fullName?: string;
+}
+
 export async function POST(req: Request) {
   try {
-    const session = await getSession();
-    if (!session?.userId) {
+    const rawSession = await getSession();
+    const session = rawSession as SessionShape | null;
+    const userId = session?.userId || session?.id || session?.sub;
+
+    if (!userId) {
       return NextResponse.json(
         { message: "মেম্বারশিপ নিতে আগে লগইন করুন।" },
         { status: 401 }
       );
     }
 
-    const { planId, paymentMethod, senderPhone, trxId } = await req.json();
+    const body = await req.json();
+    const planId = String(body?.planId || "");
+    const paymentMethod = String(body?.paymentMethod || "bkash");
+    const senderPhone = String(body?.senderPhone || "").trim();
+    const trxId = String(body?.trxId || "").trim();
 
     if (!planId || !(planId in PLAN_CONFIG)) {
       return NextResponse.json(
@@ -43,7 +58,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!senderPhone?.trim() || !trxId?.trim()) {
+    if (!senderPhone || !trxId) {
       return NextResponse.json(
         { message: "পেমেন্ট নম্বর এবং Transaction ID দিন।" },
         { status: 400 }
@@ -52,9 +67,7 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
-    const duplicateTrx = await PremiumRequest.findOne({
-      trxId: trxId.trim(),
-    });
+    const duplicateTrx = await PremiumRequest.findOne({ trxId }).lean();
     if (duplicateTrx) {
       return NextResponse.json(
         { message: "এই Transaction ID ইতিমধ্যে জমা দেওয়া হয়েছে।" },
@@ -63,25 +76,29 @@ export async function POST(req: Request) {
     }
 
     const plan = PLAN_CONFIG[planId as keyof typeof PLAN_CONFIG];
+    const resolvedMethod =
+      paymentMethod === "nagad" || paymentMethod === "bank"
+        ? paymentMethod
+        : "bkash";
 
     const created = await PremiumRequest.create({
-      userId: session.userId,
-      userEmail: session.email,
-      userName: session.fullName || session.email,
+      userId,
+      userEmail: session?.email || "",
+      userName: session?.fullName || session?.email || "Member",
       planId,
       planName: plan.name,
       price: plan.price,
       credits: plan.credits,
       durationDays: plan.durationDays,
-      paymentMethod: paymentMethod || "bkash",
-      senderPhone: senderPhone.trim(),
-      trxId: trxId.trim(),
+      paymentMethod: resolvedMethod,
+      senderPhone,
+      trxId,
       status: "pending",
     });
 
     return NextResponse.json(
       {
-        message: `জাযাকাল্লাহ খায়ের! "${plan.name}" প্যাকেজের রিকোয়েস্ট জমা হয়েছে (TrxID: ${trxId.trim()})। অ্যাডমিন যাচাই করলে আপনার অ্যাকাউন্টে ${plan.credits}টি বায়োডাটার নম্বর দেখার সুবিধা চালু হয়ে যাবে।`,
+        message: `জাযাকাল্লাহ খায়ের! "${plan.name}" প্যাকেজের রিকোয়েস্ট জমা হয়েছে (TrxID: ${trxId})। অ্যাডমিন যাচাই করলে আপনার অ্যাকাউন্টে ${plan.credits}টি বায়োডাটার নম্বর দেখার সুবিধা চালু হয়ে যাবে।`,
         request: created,
       },
       { status: 201 }

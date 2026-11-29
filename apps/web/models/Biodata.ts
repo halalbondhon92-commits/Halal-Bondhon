@@ -15,6 +15,8 @@ export interface IBiodata extends Document {
   district: string;
   thana: string;
   village: string;
+  ownPhone?: string;
+  guardianPhone?: string;
   fatherProfession: string;
   brothersCount: number;
   sistersCount: number;
@@ -46,6 +48,8 @@ const BiodataSchema = new Schema<IBiodata>(
     district: { type: String, required: true, trim: true },
     thana: { type: String, required: true, trim: true },
     village: { type: String, required: true, trim: true },
+    ownPhone: { type: String, required: false, default: "", trim: true },
+    guardianPhone: { type: String, required: false, default: "", trim: true },
     fatherProfession: { type: String, required: true, trim: true },
     brothersCount: { type: Number, required: true, default: 0 },
     sistersCount: { type: Number, required: true, default: 0 },

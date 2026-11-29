@@ -21,7 +21,7 @@ async function verifyAdmin() {
     const sessionUserId = s.userId || s.id || s.sub;
     const sessionEmail = s.email;
 
-    let adminUser = null;
+    let adminUser: unknown = null;
     if (sessionUserId) {
       adminUser = await User.findById(sessionUserId).lean();
     }
@@ -31,11 +31,12 @@ async function verifyAdmin() {
       }).lean();
     }
 
-    if (!adminUser || (adminUser as { role?: string }).role !== "admin") {
+    const userRecord = adminUser as { role?: string } | null;
+    if (!userRecord || userRecord.role !== "admin") {
       return null;
     }
 
-    return adminUser;
+    return userRecord;
   } catch {
     return null;
   }
@@ -50,25 +51,38 @@ export async function GET() {
     );
   }
 
-  const [users, biodatas, premiumRequests] = await Promise.all([
+  await dbConnect();
+
+  const [rawUsers, rawBiodatas, rawRequests] = await Promise.all([
     User.find({}).select("-password").sort({ createdAt: -1 }).lean(),
     Biodata.find({}).sort({ createdAt: -1 }).lean(),
     PremiumRequest.find({}).sort({ createdAt: -1 }).lean(),
   ]);
 
+  const users = (Array.isArray(rawUsers) ? rawUsers : []) as Array<{
+    isPremium?: boolean;
+    [key: string]: unknown;
+  }>;
+  const biodatas = (Array.isArray(rawBiodatas) ? rawBiodatas : []) as Array<{
+    status?: string;
+    [key: string]: unknown;
+  }>;
+  const premiumRequests = (
+    Array.isArray(rawRequests) ? rawRequests : []
+  ) as Array<{
+    status?: string;
+    [key: string]: unknown;
+  }>;
+
   const stats = {
     totalUsers: users.length,
-    premiumUsers: users.filter((u: { isPremium?: boolean }) => Boolean(u.isPremium))
-      .length,
+    premiumUsers: users.filter((u) => Boolean(u.isPremium)).length,
     totalBiodatas: biodatas.length,
-    pendingBiodatas: biodatas.filter(
-      (b: { status?: string }) => (b.status || "pending") === "pending"
-    ).length,
-    approvedBiodatas: biodatas.filter(
-      (b: { status?: string }) => b.status === "approved"
-    ).length,
+    pendingBiodatas: biodatas.filter((b) => (b.status || "pending") === "pending")
+      .length,
+    approvedBiodatas: biodatas.filter((b) => b.status === "approved").length,
     pendingPremiumRequests: premiumRequests.filter(
-      (r: { status?: string }) => (r.status || "pending") === "pending"
+      (r) => (r.status || "pending") === "pending"
     ).length,
   };
 
@@ -82,8 +96,12 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
+    await dbConnect();
+
     const body = await req.json();
-    const { targetType, id, updates } = body;
+    const targetType = String(body?.targetType || "");
+    const id = String(body?.id || "");
+    const updates = body?.updates;
 
     if (!targetType || !id || !updates || typeof updates !== "object") {
       return NextResponse.json(
@@ -123,12 +141,14 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const nextStatus = updates.status as "pending" | "approved" | "rejected";
+      const nextStatus = String(updates.status || "") as
+        | "pending"
+        | "approved"
+        | "rejected";
       if (!["pending", "approved", "rejected"].includes(nextStatus)) {
         return NextResponse.json({ error: "Invalid status" }, { status: 400 });
       }
 
-      // প্রথমবার Approve করলে ইউজারকে প্যাকেজের ক্রেডিট ও মেয়াদ দেওয়া হবে
       if (nextStatus === "approved" && requestDoc.status !== "approved") {
         const user = await User.findById(requestDoc.userId);
         if (!user) {
@@ -185,6 +205,8 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    await dbConnect();
+
     const { searchParams } = new URL(req.url);
     const targetType = searchParams.get("targetType");
     const id = searchParams.get("id");
