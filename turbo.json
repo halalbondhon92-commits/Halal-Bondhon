@@ -10,7 +10,10 @@
         "MONGODB_URI",
         "MONGODB_USERNAME",
         "MONGODB_PASSWORD",
-        "JWT_SECRET"
+        "JWT_SECRET",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "NEXT_PUBLIC_BASE_URL"
       ]
     },
     "lint": {
@@ -21,7 +24,16 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "env": [
+        "MONGODB_URI",
+        "MONGODB_USERNAME",
+        "MONGODB_PASSWORD",
+        "JWT_SECRET",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "NEXT_PUBLIC_BASE_URL"
+      ]
     }
   }
 }
