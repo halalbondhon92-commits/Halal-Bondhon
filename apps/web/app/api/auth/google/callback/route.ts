@@ -3,32 +3,65 @@ import { dbConnect } from "@/lib/db";
 import User from "@/models/User";
 import { createSession } from "@/lib/auth";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function resolveBaseUrl(req: NextRequest): string {
+  const configuredBaseUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim();
+  if (configuredBaseUrl) {
+    return configuredBaseUrl.replace(/\/+$/, "");
+  }
+
+  const forwardedHost = req.headers.get("x-forwarded-host")?.trim();
+  const host = forwardedHost || req.headers.get("host")?.trim() || req.nextUrl.host;
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.trim();
+  const protocol =
+    forwardedProto ||
+    (host.includes("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+
+  return `${protocol}://${host}`.replace(/\/+$/, "");
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const gender = searchParams.get("state") === "bride" ? "bride" : "groom";
-  const baseUrl = req.nextUrl.origin;
+  const baseUrl = resolveBaseUrl(req);
 
   if (!code) {
     return NextResponse.redirect(`${baseUrl}/register?error=google_failed`);
   }
 
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+  if (!clientId || !clientSecret) {
+    console.error("Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET");
+    return NextResponse.redirect(`${baseUrl}/register?error=token_failed`);
+  }
+
   try {
+    const redirectUri = `${baseUrl}/api/auth/google/callback`;
+
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `${baseUrl}/api/auth/google/callback`,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: redirectUri,
         grant_type: "authorization_code",
       }),
     });
 
     const tokenData = await tokenRes.json();
-    if (!tokenData.access_token) {
-      console.error("Google Token Error:", tokenData);
+    if (!tokenRes.ok || !tokenData.access_token) {
+      console.error("Google Token Error:", {
+        status: tokenRes.status,
+        redirectUri,
+        tokenData,
+      });
       return NextResponse.redirect(`${baseUrl}/register?error=token_failed`);
     }
 
@@ -42,12 +75,13 @@ export async function GET(req: NextRequest) {
     }
 
     await dbConnect();
-    let user = await User.findOne({ email: profile.email.toLowerCase().trim() });
+    const normalizedEmail = String(profile.email).toLowerCase().trim();
+    let user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       user = await User.create({
-        fullName: profile.name || profile.email.split("@")[0],
-        email: profile.email.toLowerCase().trim(),
+        fullName: profile.name || normalizedEmail.split("@")[0],
+        email: normalizedEmail,
         phone: "",
         gender,
         role: "user",
