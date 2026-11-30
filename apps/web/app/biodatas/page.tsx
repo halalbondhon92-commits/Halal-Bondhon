@@ -18,7 +18,6 @@ interface BiodataListItem {
   district: string;
   thana: string;
   height: string;
-  photoUrl?: string;
 }
 
 function BiodatasListContent() {
@@ -72,11 +71,11 @@ function BiodatasListContent() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0b5d2b]">
-              {lang === "bn" ? "সকল বায়োডাটা সমূহ" : "All Biodatas"}
+              {lang === "bn" ? "সকল বায়োডাটা সমূহ" : "All Biodatas"}
             </h1>
             <p className="text-xs sm:text-sm text-stone-600 mt-1">
               {lang === "bn"
-                ? "যেকোনো বায়োডাটার ওপর ক্লিক করে বিস্তারিত তথ্য দেখুন"
+                ? "যেকোনো বায়োডাটার ওপর ক্লিক করে বিস্তারিত তথ্য দেখুন"
                 : "Click any biodata card to view full details"}
             </p>
           </div>
@@ -111,20 +110,20 @@ function BiodatasListContent() {
 
         {loading ? (
           <div className="bg-white rounded-2xl border border-emerald-100 p-8 text-center text-sm font-semibold text-[#0b5d2b]">
-            {lang === "bn" ? "বায়োডাটা লোড হচ্ছে..." : "Loading biodatas..."}
+            {lang === "bn" ? "বায়োডাটা লোড হচ্ছে..." : "Loading biodatas..."}
           </div>
         ) : biodatas.length === 0 ? (
           <div className="bg-white rounded-2xl border border-emerald-100 p-8 text-center space-y-3">
             <p className="text-sm text-stone-700 font-semibold">
               {lang === "bn"
-                ? "কোনো বায়োডাটা পাওয়া যায়নি।"
+                ? "কোনো বায়োডাটা পাওয়া যায়নি।"
                 : "No biodatas found."}
             </p>
             <Link
               href="/create-biodata"
               className="inline-block bg-[#0b5d2b] text-white text-xs sm:text-sm font-bold px-5 py-2.5 rounded-xl"
             >
-              {lang === "bn" ? "বায়োডাটা তৈরি করুন" : "Create Biodata"}
+              {lang === "bn" ? "বায়োডাটা তৈরি করুন" : "Create Biodata"}
             </Link>
           </div>
         ) : (
@@ -139,38 +138,39 @@ function BiodatasListContent() {
                 <Link
                   key={item._id}
                   href={`/biodatas/${item._id}`}
-                  className="bg-white rounded-xl border border-stone-200 hover:border-[#0b5d2b] shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between group"
+                  className="bg-white rounded-xl border border-stone-200 hover:border-[#0b5d2b] shadow-xs hover:shadow-md transition p-5 flex flex-col justify-between group space-y-3"
                 >
-                  <div>
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100 relative">
-                      <img
-                        src={
-                          item.photoUrl && item.photoUrl.trim() !== ""
-                            ? item.photoUrl
-                            : item.biodataType === "bride"
-                              ? "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=500&q=80"
-                              : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80"
-                        }
-                        alt={item.fullName}
-                        className="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300"
-                      />
-                      <span className="absolute top-2.5 left-2.5 bg-[#0b5d2b] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md">
-                        {item.biodataCode}
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="bg-[#0b5d2b] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md">
+                      {item.biodataCode}
+                    </span>
+                    <span className="text-xs font-semibold text-[#0b5d2b] bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
+                      {item.biodataType === "groom"
+                        ? lang === "bn"
+                          ? "পাত্র"
+                          : "Groom"
+                        : lang === "bn"
+                          ? "পাত্রী"
+                          : "Bride"}
+                    </span>
+                  </div>
 
-                    <div className="p-4 text-center space-y-1">
-                      <h2 className="font-bold text-stone-900 text-base group-hover:text-[#0b5d2b] transition">
-                        {item.fullName}
-                      </h2>
-                      <p className="text-xs text-stone-600">
-                        {age ? `${age} ${lang === "bn" ? "বছর" : "yrs"}` : ""} |{" "}
-                        {item.district}
+                  <div className="text-center space-y-1 pt-1">
+                    <h2 className="font-bold text-stone-900 text-base group-hover:text-[#0b5d2b] transition">
+                      {item.fullName}
+                    </h2>
+                    <p className="text-xs text-stone-600">
+                      {age ? `${age} ${lang === "bn" ? "বছর" : "yrs"}` : ""}
+                      {item.district ? ` | ${item.district}` : ""}
+                    </p>
+                    <p className="text-xs font-medium text-stone-700">
+                      {item.profession}
+                    </p>
+                    {item.education && (
+                      <p className="text-xs text-stone-500 line-clamp-1">
+                        {item.education}
                       </p>
-                      <p className="text-xs font-medium text-stone-700">
-                        {item.profession}
-                      </p>
-                    </div>
+                    )}
                   </div>
                 </Link>
               );

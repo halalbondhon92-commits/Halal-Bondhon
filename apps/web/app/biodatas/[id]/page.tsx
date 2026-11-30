@@ -28,7 +28,6 @@ interface BiodataDetail {
   brothersCount: number;
   sistersCount: number;
   financialDetails: string;
-  photoUrl?: string;
 }
 
 const maritalLabel: Record<string, { bn: string; en: string }> = {
@@ -186,46 +185,30 @@ export default function BiodataDetailPage() {
           </div>
         ) : (
           <div className="bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden">
-            <div className="bg-gradient-to-r from-[#0b5d2b] to-[#137a3b] text-white p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl border-4 border-[#f5d061] bg-white overflow-hidden flex items-center justify-center shrink-0">
-                {biodata.photoUrl ? (
-                  <img
-                    src={biodata.photoUrl}
-                    alt={biodata.fullName}
-                    className="w-full h-full object-cover object-top"
-                  />
-                ) : (
-                  <span className="text-4xl font-extrabold text-[#0b5d2b]">
-                    {biodata.biodataType === "groom" ? "♂" : "♀"}
-                  </span>
-                )}
+            <div className="bg-gradient-to-r from-[#0b5d2b] to-[#137a3b] text-white p-6 sm:p-8 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-[#f5d061] text-stone-900 text-xs font-extrabold px-3 py-0.5 rounded-full">
+                  {biodata.biodataCode}
+                </span>
+                <span className="bg-white/15 border border-white/30 text-white text-xs font-bold px-3 py-0.5 rounded-full">
+                  {biodata.biodataType === "groom"
+                    ? lang === "bn"
+                      ? "পাত্রের বায়োডাটা"
+                      : "Groom"
+                    : lang === "bn"
+                      ? "পাত্রীর বায়োডাটা"
+                      : "Bride"}
+                </span>
               </div>
 
-              <div className="text-center sm:text-left space-y-1.5">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <span className="bg-[#f5d061] text-stone-900 text-xs font-extrabold px-3 py-0.5 rounded-full">
-                    {biodata.biodataCode}
-                  </span>
-                  <span className="bg-white/15 border border-white/30 text-white text-xs font-bold px-3 py-0.5 rounded-full">
-                    {biodata.biodataType === "groom"
-                      ? lang === "bn"
-                        ? "পাত্রের বায়োডাটা"
-                        : "Groom"
-                      : lang === "bn"
-                        ? "পাত্রীর বায়োডাটা"
-                        : "Bride"}
-                  </span>
-                </div>
-
-                <h1 className="text-2xl sm:text-3xl font-extrabold">
-                  {biodata.fullName}
-                </h1>
-                <p className="text-xs sm:text-sm text-emerald-100">
-                  {age ? `${age} ${lang === "bn" ? "বছর" : "years"}` : ""}
-                  {biodata.birthYear ? ` (${biodata.birthYear})` : ""} •{" "}
-                  {biodata.district}, {biodata.thana}
-                </p>
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold">
+                {biodata.fullName}
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-100">
+                {age ? `${age} ${lang === "bn" ? "বছর" : "years"}` : ""}
+                {biodata.birthYear ? ` (${biodata.birthYear})` : ""} •{" "}
+                {biodata.district}, {biodata.thana}
+              </p>
             </div>
 
             <div className="p-6 sm:p-8 space-y-8">
