@@ -15,7 +15,6 @@ interface MemberItem {
   division: { bn: string; en: string };
   profession: { bn: string; en: string };
   professionKey: string;
-  image: string;
   verified: boolean;
   isDbBiodata?: boolean;
 }
@@ -31,14 +30,12 @@ interface DbBiodataItem {
   district: string;
   division?: string;
   thana?: string;
-  photoUrl?: string;
 }
 
 interface StoryItem {
   id: string;
   quote: { bn: string; en: string };
   couple: { bn: string; en: string };
-  avatar: string;
 }
 
 const divisions = [
@@ -61,8 +58,6 @@ const fallbackMembers: MemberItem[] = [
     division: { bn: "ঢাকা", en: "Dhaka" },
     profession: { bn: "সফটওয়্যার ইঞ্জিনিয়ার", en: "Software Engineer" },
     professionKey: "engineer",
-    image:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80",
     verified: true,
   },
   {
@@ -73,8 +68,6 @@ const fallbackMembers: MemberItem[] = [
     division: { bn: "খুলনা", en: "Khulna" },
     profession: { bn: "শিক্ষার্থী", en: "Student" },
     professionKey: "student",
-    image:
-      "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=500&q=80",
     verified: true,
   },
   {
@@ -85,8 +78,6 @@ const fallbackMembers: MemberItem[] = [
     division: { bn: "চট্টগ্রাম", en: "Chattogram" },
     profession: { bn: "ব্যবসায়ী", en: "Businessman" },
     professionKey: "business",
-    image:
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=500&q=80",
     verified: true,
   },
   {
@@ -97,8 +88,6 @@ const fallbackMembers: MemberItem[] = [
     division: { bn: "রাজশাহী", en: "Rajshahi" },
     profession: { bn: "শিক্ষিকা", en: "Lecturer" },
     professionKey: "teacher",
-    image:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80",
     verified: true,
   },
 ];
@@ -114,8 +103,6 @@ const successStories: StoryItem[] = [
       bn: "— নাফিস ও তানিয়া, ঢাকা",
       en: "— Nafis & Tania, Dhaka",
     },
-    avatar:
-      "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80",
   },
   {
     id: "S-2",
@@ -127,8 +114,6 @@ const successStories: StoryItem[] = [
       bn: "— সাকিব ও নাদিয়া, খুলনা",
       en: "— Sakib & Nadia, Khulna",
     },
-    avatar:
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=200&q=80",
   },
 ];
 
@@ -219,12 +204,6 @@ export default function HomePage() {
               division: divLabel,
               profession: { bn: b.profession, en: b.profession },
               professionKey: detectProfessionKey(b.profession),
-              image:
-                b.photoUrl && b.photoUrl.trim() !== ""
-                  ? b.photoUrl
-                  : b.biodataType === "bride"
-                    ? "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=500&q=80"
-                    : "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&q=80",
               verified: true,
               isDbBiodata: true,
             };
@@ -487,50 +466,44 @@ export default function HomePage() {
                 <Link
                   key={member.id}
                   href={`/biodatas/${member.id}`}
-                  className="bg-white rounded-xl border border-stone-200/90 hover:border-[#0b5d2b] shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between group"
+                  className="bg-white rounded-xl border border-stone-200/90 hover:border-[#0b5d2b] shadow-xs hover:shadow-md transition p-5 flex flex-col justify-between group space-y-3"
                 >
-                  <div>
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-stone-100 relative">
-                      <img
-                        src={member.image}
-                        alt={member.name[lang]}
-                        className="w-full h-full object-cover object-top group-hover:scale-105 transition duration-300"
-                      />
-                      {member.biodataCode && (
-                        <span className="absolute top-2.5 left-2.5 bg-[#0b5d2b] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">
-                          {member.biodataCode}
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="bg-[#0b5d2b] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-2xs">
+                      {member.biodataCode || member.id}
+                    </span>
+                    <span className="text-xs font-semibold text-[#0b5d2b] bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md">
+                      {member.gender === "groom" ? t.groom : t.bride}
+                    </span>
+                  </div>
 
-                    <div className="p-4 text-center space-y-1.5">
-                      <h3 className="font-bold text-stone-900 group-hover:text-[#0b5d2b] transition text-base">
-                        {member.name[lang]}
-                      </h3>
-                      <p className="text-xs text-stone-600">
-                        {member.age} {t.years} | {member.division[lang]}
-                      </p>
-                      <p className="text-xs font-medium text-stone-700">
-                        {member.profession[lang]}
-                      </p>
+                  <div className="text-center space-y-1.5">
+                    <h3 className="font-bold text-stone-900 group-hover:text-[#0b5d2b] transition text-base">
+                      {member.name[lang]}
+                    </h3>
+                    <p className="text-xs text-stone-600">
+                      {member.age} {t.years} | {member.division[lang]}
+                    </p>
+                    <p className="text-xs font-medium text-stone-700">
+                      {member.profession[lang]}
+                    </p>
 
-                      {member.verified && (
-                        <div className="pt-1.5 flex justify-center">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0b5d2b] bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
-                            <span>✔</span>
-                            <span>{t.verified}</span>
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="pt-2">
-                        <span className="inline-flex items-center justify-center w-full h-9 rounded-lg bg-[#0b5d2b] group-hover:bg-[#084721] text-white text-xs font-bold transition">
-                          {lang === "bn"
-                            ? "বিস্তারিত বায়োডাটা দেখুন"
-                            : "View Biodata"}
+                    {member.verified && (
+                      <div className="pt-1 flex justify-center">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0b5d2b] bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                          <span>✔</span>
+                          <span>{t.verified}</span>
                         </span>
                       </div>
-                    </div>
+                    )}
+                  </div>
+
+                  <div className="pt-1">
+                    <span className="inline-flex items-center justify-center w-full h-9 rounded-lg bg-[#0b5d2b] group-hover:bg-[#084721] text-white text-xs font-bold transition">
+                      {lang === "bn"
+                        ? "বিস্তারিত বায়োডাটা দেখুন"
+                        : "View Biodata"}
+                    </span>
                   </div>
                 </Link>
               ))}
@@ -626,21 +599,13 @@ export default function HomePage() {
                   </Link>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center gap-5 py-2">
-                  <img
-                    src={currentStory.avatar}
-                    alt={currentStory.couple[lang]}
-                    className="w-20 h-20 rounded-full object-cover object-top border-2 border-emerald-100 shrink-0"
-                  />
-
-                  <div className="space-y-2 text-center sm:text-left">
-                    <p className="text-sm sm:text-base text-stone-700 leading-relaxed">
-                      {currentStory.quote[lang]}
-                    </p>
-                    <p className="text-xs sm:text-sm font-bold text-stone-900">
-                      {currentStory.couple[lang]}
-                    </p>
-                  </div>
+                <div className="space-y-2 py-2">
+                  <p className="text-sm sm:text-base text-stone-700 leading-relaxed">
+                    {currentStory.quote[lang]}
+                  </p>
+                  <p className="text-xs sm:text-sm font-bold text-stone-900">
+                    {currentStory.couple[lang]}
+                  </p>
                 </div>
               </div>
 
