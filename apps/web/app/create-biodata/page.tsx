@@ -45,7 +45,6 @@ function CreateBiodataContent() {
   const [lang, setLang] = useState<Lang>("bn");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     biodataType: "groom",
@@ -125,7 +124,6 @@ function CreateBiodataContent() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    setSuccess(null);
 
     try {
       const res = await fetch("/api/biodata", {
@@ -137,18 +135,19 @@ function CreateBiodataContent() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.message || "বায়োডাটা সেভ করা যায়নি।");
+        setLoading(false);
         return;
       }
 
-      setSuccess(
-        lang === "bn"
-          ? `আলহামদুলিল্লাহ! বায়োডাটা সফলভাবে সংরক্ষিত হয়েছে (কোড: ${data.biodata.biodataCode})।`
-          : `Biodata saved successfully (Code: ${data.biodata.biodataCode}).`
+      const biodataCode =
+        data?.biodata?.biodataCode || data?.biodataCode || "";
+      router.push(
+        biodataCode
+          ? `/biodata-submitted?code=${encodeURIComponent(biodataCode)}`
+          : "/biodata-submitted"
       );
-      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError("নেটওয়ার্ক সমস্যা হয়েছে।");
-    } finally {
       setLoading(false);
     }
   };
@@ -214,18 +213,6 @@ function CreateBiodataContent() {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
               {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="bg-emerald-50 border border-emerald-300 text-[#0b5d2b] font-semibold text-sm px-4 py-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span>{success}</span>
-              <Link
-                href="/"
-                className="inline-block bg-[#0b5d2b] text-white text-xs font-bold px-4 py-2 rounded-lg"
-              >
-                {lang === "bn" ? "হোমপেজে যান →" : "Go to Home →"}
-              </Link>
             </div>
           )}
 
