@@ -515,7 +515,7 @@ export default function HalalBondhonHeader({
             <div className="pt-2 mt-2 border-t border-stone-200 flex items-center justify-between px-2 text-xs text-stone-600">
               <span>{t.needHelp}</span>
               <a
-                href="tel:01477014011"
+                href="tel:01329323329"
                 className="font-bold text-[#0b5d2b]"
               >
                 {t.phone}

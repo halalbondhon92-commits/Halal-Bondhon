@@ -290,8 +290,8 @@ export default function PremiumPage() {
               </p>
               <p>
                 {lang === "bn"
-                  ? "বিকাশ / নগদ পার্সোনাল নম্বর: 01477014011 — নির্দিষ্ট প্যাকেজের টাকা সেন্ড মানি করে নিচে আপনার নম্বর ও TrxID দিন।"
-                  : "bKash / Nagad Personal: 01477014011 — Send the selected plan amount and submit your number & TrxID below."}
+                  ? "বিকাশ / নগদ পার্সোনাল নম্বর: 01329323329 — নির্দিষ্ট প্যাকেজের টাকা সেন্ড মানি করে নিচে আপনার নম্বর ও TrxID দিন।"
+                  : "bKash / Nagad Personal: 01329323329 — Send the selected plan amount and submit your number & TrxID below."}
               </p>
             </div>
 

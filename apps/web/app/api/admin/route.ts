@@ -42,6 +42,29 @@ async function verifyAdmin() {
   }
 }
 
+const ALLOWED_BIODATA_FIELDS = [
+  "biodataType",
+  "fullName",
+  "maritalStatus",
+  "birthYear",
+  "skinTone",
+  "height",
+  "weight",
+  "education",
+  "profession",
+  "district",
+  "thana",
+  "village",
+  "ownPhone",
+  "guardianPhone",
+  "fatherProfession",
+  "brothersCount",
+  "sistersCount",
+  "financialDetails",
+  "status",
+  "isFeatured",
+] as const;
+
 export async function GET() {
   const admin = await verifyAdmin();
   if (!admin) {
@@ -110,9 +133,35 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (targetType === "biodata") {
-      const updated = await Biodata.findByIdAndUpdate(id, updates, {
-        new: true,
-      }).lean();
+      const sanitizedUpdates: Record<string, unknown> = {};
+      const rawUpdates = updates as Record<string, unknown>;
+
+      for (const field of ALLOWED_BIODATA_FIELDS) {
+        if (field in rawUpdates && rawUpdates[field] !== undefined) {
+          if (field === "birthYear") {
+            const parsedYear = Number(rawUpdates[field]);
+            if (!Number.isNaN(parsedYear) && parsedYear > 0) {
+              sanitizedUpdates[field] = parsedYear;
+            }
+          } else if (field === "brothersCount" || field === "sistersCount") {
+            const parsedCount = Number(rawUpdates[field]);
+            sanitizedUpdates[field] = Number.isNaN(parsedCount)
+              ? 0
+              : Math.max(0, parsedCount);
+          } else if (typeof rawUpdates[field] === "string") {
+            sanitizedUpdates[field] = rawUpdates[field].trim();
+          } else {
+            sanitizedUpdates[field] = rawUpdates[field];
+          }
+        }
+      }
+
+      const updated = await Biodata.findByIdAndUpdate(
+        id,
+        { $set: sanitizedUpdates },
+        { new: true, runValidators: true }
+      ).lean();
+
       if (!updated) {
         return NextResponse.json({ error: "Biodata not found" }, { status: 404 });
       }

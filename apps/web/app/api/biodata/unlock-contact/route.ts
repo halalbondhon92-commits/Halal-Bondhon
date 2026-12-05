@@ -5,10 +5,14 @@ import { getSession } from "@/lib/auth";
 import User from "@/models/User";
 import Biodata from "@/models/Biodata";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 interface SessionShape {
   userId?: string;
   id?: string;
   sub?: string;
+  email?: string;
 }
 
 interface BiodataRecord {
@@ -23,8 +27,9 @@ export async function POST(req: Request) {
     const rawSession = await getSession();
     const session = rawSession as SessionShape | null;
     const sessionUserId = session?.userId || session?.id || session?.sub;
+    const sessionEmail = session?.email;
 
-    if (!sessionUserId) {
+    if (!sessionUserId && !sessionEmail) {
       return NextResponse.json(
         { requiresLogin: true, message: "নম্বর দেখতে আগে লগইন করুন।" },
         { status: 401 }
@@ -43,7 +48,17 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
-    const user = await User.findById(sessionUserId);
+    let user =
+      sessionUserId && mongoose.Types.ObjectId.isValid(sessionUserId)
+        ? await User.findById(sessionUserId)
+        : null;
+
+    if (!user && sessionEmail) {
+      user = await User.findOne({
+        email: String(sessionEmail).toLowerCase().trim(),
+      });
+    }
+
     const biodataDoc = await Biodata.findById(biodataId).lean();
     const biodata = biodataDoc as unknown as BiodataRecord | null;
 
@@ -57,12 +72,17 @@ export async function POST(req: Request) {
     const ownPhone = biodata.ownPhone || "";
     const guardianPhone = biodata.guardianPhone || "";
 
-    // নিজের বায়োডাটা হলে ফ্রি দেখা যাবে
-    if (biodata.userId && biodata.userId.toString() === user._id.toString()) {
+    // অ্যাডমিন বা নিজের বায়োডাটা হলে ক্রেডিট না কেটেই দেখা যাবে
+    const isOwner = Boolean(
+      biodata.userId && biodata.userId.toString() === user._id.toString()
+    );
+    const isAdmin = user.role === "admin";
+
+    if (isOwner || isAdmin) {
       return NextResponse.json({
         ownPhone,
         guardianPhone,
-        remainingCredits: user.contactCredits || 0,
+        remainingCredits: Number(user.contactCredits || 0),
       });
     }
 
@@ -79,14 +99,15 @@ export async function POST(req: Request) {
       return NextResponse.json({
         ownPhone,
         guardianPhone,
-        remainingCredits: user.contactCredits || 0,
+        remainingCredits: Number(user.contactCredits || 0),
       });
     }
 
-    const isExpired =
-      user.premiumExpiresAt && new Date(user.premiumExpiresAt) < new Date();
+    const isExpired = Boolean(
+      user.premiumExpiresAt && new Date(user.premiumExpiresAt) < new Date()
+    );
 
-    if (!user.isPremium || isExpired || (user.contactCredits || 0) <= 0) {
+    if (!user.isPremium || isExpired || Number(user.contactCredits || 0) <= 0) {
       return NextResponse.json(
         {
           requiresPremium: true,
@@ -98,11 +119,18 @@ export async function POST(req: Request) {
     }
 
     const targetObjectId = new mongoose.Types.ObjectId(biodataId);
+    const normalizedUnlockedIds = Array.from(
+      new Set([
+        ...unlockedList
+          .map((id) => String(id))
+          .filter((idStr) => mongoose.Types.ObjectId.isValid(idStr)),
+        targetObjectId.toString(),
+      ])
+    ).map((idStr) => new mongoose.Types.ObjectId(idStr));
 
-    // ১টি ক্রেডিট কেটে আনলক লিস্টে যোগ করা
-    user.contactCredits = Math.max(0, (user.contactCredits || 0) - 1);
+    user.contactCredits = Math.max(0, Number(user.contactCredits || 0) - 1);
     (user as unknown as { unlockedBiodatas: mongoose.Types.ObjectId[] })
-      .unlockedBiodatas = [...unlockedList.map((id) => new mongoose.Types.ObjectId(String(id))), targetObjectId];
+      .unlockedBiodatas = normalizedUnlockedIds;
     await user.save();
 
     return NextResponse.json({

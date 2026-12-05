@@ -12,6 +12,8 @@ interface SessionShape {
   userId?: string;
   id?: string;
   sub?: string;
+  email?: string;
+  role?: string;
 }
 
 interface BiodataRecord {
@@ -50,35 +52,54 @@ export async function GET(
     const rawSession = await getSession();
     const session = rawSession as SessionShape | null;
     const sessionUserId = session?.userId || session?.id || session?.sub;
+    const sessionEmail = session?.email;
 
     let isContactUnlocked = false;
     let remainingCredits = 0;
 
-    if (sessionUserId) {
-      const currentUser = await User.findById(sessionUserId).lean();
-      if (currentUser) {
-        remainingCredits = currentUser.contactCredits || 0;
+    let currentUser: {
+      _id: { toString: () => string };
+      role?: string;
+      isPremium?: boolean;
+      premiumExpiresAt?: Date | string | null;
+      contactCredits?: number;
+      unlockedBiodatas?: Array<{ toString: () => string }>;
+    } | null = null;
 
-        const isOwner =
-          biodata.userId &&
-          biodata.userId.toString() === currentUser._id.toString();
+    if (sessionUserId && mongoose.Types.ObjectId.isValid(sessionUserId)) {
+      currentUser = await User.findById(sessionUserId).lean();
+    }
+    if (!currentUser && sessionEmail) {
+      currentUser = await User.findOne({
+        email: String(sessionEmail).toLowerCase().trim(),
+      }).lean();
+    }
 
-        const isAdmin = currentUser.role === "admin";
+    const isAdmin =
+      currentUser?.role === "admin" || session?.role === "admin";
 
-        const isAlreadyUnlocked = (currentUser.unlockedBiodatas || []).some(
-          (unlockedId: { toString: () => string }) =>
-            unlockedId.toString() === biodata._id.toString()
-        );
+    if (isAdmin) {
+      isContactUnlocked = true;
+      remainingCredits = Number(currentUser?.contactCredits || 0);
+    } else if (currentUser) {
+      remainingCredits = Number(currentUser.contactCredits || 0);
 
-        const isPremiumActive =
-          Boolean(currentUser.isPremium) &&
-          (!currentUser.premiumExpiresAt ||
-            new Date(currentUser.premiumExpiresAt) > new Date()) &&
-          remainingCredits > 0;
+      const isOwner = Boolean(
+        biodata.userId &&
+          biodata.userId.toString() === currentUser._id.toString()
+      );
 
-        if (isOwner || isAdmin || isAlreadyUnlocked || isPremiumActive) {
-          isContactUnlocked = true;
-        }
+      const isAlreadyUnlocked = (currentUser.unlockedBiodatas || []).some(
+        (unlockedId) => unlockedId.toString() === biodata._id.toString()
+      );
+
+      const isPremiumMembershipValid =
+        Boolean(currentUser.isPremium) &&
+        (!currentUser.premiumExpiresAt ||
+          new Date(currentUser.premiumExpiresAt) > new Date());
+
+      if (isOwner || isAlreadyUnlocked || isPremiumMembershipValid) {
+        isContactUnlocked = true;
       }
     }
 

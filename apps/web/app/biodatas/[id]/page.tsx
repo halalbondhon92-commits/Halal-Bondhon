@@ -13,12 +13,15 @@ interface BiodataDetail {
   biodataType: "groom" | "bride";
   fullName: string;
   maritalStatus: "unmarried" | "divorced" | "widowed";
+  hasChildren?: "yes" | "no";
+  childrenCount?: number;
   birthYear: number;
   skinTone: string;
   height: string;
   weight: string;
   education: string;
   profession: string;
+  division?: string;
   district: string;
   thana: string;
   village: string;
@@ -28,6 +31,8 @@ interface BiodataDetail {
   brothersCount: number;
   sistersCount: number;
   financialDetails: string;
+  partnerExpectations?: string;
+  preferredDistrict?: string;
 }
 
 const maritalLabel: Record<string, { bn: string; en: string }> = {
@@ -136,6 +141,12 @@ export default function BiodataDetailPage() {
       ? Math.max(18, currentYear - biodata.birthYear)
       : null;
 
+  const showChildrenInfo =
+    biodata?.maritalStatus === "divorced" ||
+    biodata?.maritalStatus === "widowed";
+  const hasChildrenBool =
+    biodata?.hasChildren === "yes" || Number(biodata?.childrenCount || 0) > 0;
+
   return (
     <div className="min-h-screen bg-[#f6f9f6] text-stone-900 flex flex-col">
       <HalalBondhonHeader
@@ -208,10 +219,12 @@ export default function BiodataDetailPage() {
                 {age ? `${age} ${lang === "bn" ? "বছর" : "years"}` : ""}
                 {biodata.birthYear ? ` (${biodata.birthYear})` : ""} •{" "}
                 {biodata.district}, {biodata.thana}
+                {biodata.division ? ` (${biodata.division})` : ""}
               </p>
             </div>
 
             <div className="p-6 sm:p-8 space-y-8">
+              {/* Personal Information */}
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
                   {lang === "bn" ? "ব্যক্তিগত তথ্য" : "Personal Information"}
@@ -250,9 +263,40 @@ export default function BiodataDetailPage() {
                       {biodata.height} • {biodata.weight}
                     </span>
                   </div>
+
+                  {showChildrenInfo && (
+                    <>
+                      <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex justify-between">
+                        <span className="text-stone-500">
+                          {lang === "bn" ? "সন্তান আছে কি না:" : "Has Children:"}
+                        </span>
+                        <span className="font-bold text-stone-900">
+                          {hasChildrenBool
+                            ? lang === "bn"
+                              ? "সন্তান আছে"
+                              : "Yes"
+                            : lang === "bn"
+                              ? "সন্তান নেই"
+                              : "No"}
+                        </span>
+                      </div>
+                      {hasChildrenBool && (
+                        <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex justify-between">
+                          <span className="text-stone-500">
+                            {lang === "bn" ? "সন্তানের সংখ্যা:" : "Children Count:"}
+                          </span>
+                          <span className="font-bold text-stone-900">
+                            {Number(biodata.childrenCount || 1)}{" "}
+                            {lang === "bn" ? "জন" : ""}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
 
+              {/* Education, Profession & Address */}
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
                   {lang === "bn"
@@ -278,9 +322,12 @@ export default function BiodataDetailPage() {
                   </div>
                   <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex justify-between gap-2">
                     <span className="text-stone-500">
-                      {lang === "bn" ? "জেলা / থানা:" : "District / Thana:"}
+                      {lang === "bn"
+                        ? "বিভাগ / জেলা / থানা:"
+                        : "Division / District / Thana:"}
                     </span>
                     <span className="font-bold text-stone-900 text-right">
+                      {biodata.division ? `${biodata.division}, ` : ""}
                       {biodata.district}, {biodata.thana}
                     </span>
                   </div>
@@ -400,6 +447,7 @@ export default function BiodataDetailPage() {
                 )}
               </div>
 
+              {/* Family & Financial Details */}
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
                   {lang === "bn"
@@ -444,6 +492,43 @@ export default function BiodataDetailPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Partner Expectations */}
+              {(biodata.preferredDistrict || biodata.partnerExpectations) && (
+                <div className="space-y-3">
+                  <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
+                    {lang === "bn"
+                      ? "কেমন জীবনসঙ্গী চাচ্ছেন"
+                      : "Partner Expectations"}
+                  </h2>
+
+                  {biodata.preferredDistrict && (
+                    <div className="bg-[#f9fbf9] p-3 rounded-lg border border-stone-100 flex flex-wrap justify-between gap-2 text-sm">
+                      <span className="text-stone-500">
+                        {lang === "bn"
+                          ? "পছন্দের জেলা:"
+                          : "Preferred District:"}
+                      </span>
+                      <span className="font-bold text-stone-900">
+                        {biodata.preferredDistrict}
+                      </span>
+                    </div>
+                  )}
+
+                  {biodata.partnerExpectations && (
+                    <div className="bg-[#f9fbf9] p-4 rounded-xl border border-stone-200 text-sm">
+                      <p className="text-xs font-bold text-[#0b5d2b] mb-1">
+                        {lang === "bn"
+                          ? "জীবনসঙ্গীর প্রত্যাশা:"
+                          : "Expected Partner Traits:"}
+                      </p>
+                      <p className="text-stone-800 whitespace-pre-line leading-relaxed">
+                        {biodata.partnerExpectations}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

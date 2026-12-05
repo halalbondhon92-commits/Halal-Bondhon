@@ -32,14 +32,47 @@ interface AdminBiodata {
   biodataCode?: string;
   biodataType?: "groom" | "bride";
   fullName?: string;
+  maritalStatus?: "unmarried" | "divorced" | "widowed";
   birthYear?: number;
+  skinTone?: string;
+  height?: string;
+  weight?: string;
+  education?: string;
+  profession?: string;
   district?: string;
   thana?: string;
-  profession?: string;
-  photoUrl?: string;
+  village?: string;
+  ownPhone?: string;
+  guardianPhone?: string;
+  fatherProfession?: string;
+  brothersCount?: number;
+  sistersCount?: number;
+  financialDetails?: string;
   status?: "pending" | "approved" | "rejected";
   isFeatured?: boolean;
   createdAt?: string;
+}
+
+interface EditBiodataForm {
+  biodataType: "groom" | "bride";
+  fullName: string;
+  maritalStatus: "unmarried" | "divorced" | "widowed";
+  birthYear: string;
+  skinTone: string;
+  height: string;
+  weight: string;
+  education: string;
+  profession: string;
+  district: string;
+  thana: string;
+  village: string;
+  ownPhone: string;
+  guardianPhone: string;
+  fatherProfession: string;
+  brothersCount: string;
+  sistersCount: string;
+  financialDetails: string;
+  status: "pending" | "approved" | "rejected";
 }
 
 interface AdminPremiumRequest {
@@ -85,6 +118,13 @@ export default function AdminDashboardPage() {
   );
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
+  // Edit Biodata Modal State
+  const [editingBiodata, setEditingBiodata] = useState<AdminBiodata | null>(
+    null
+  );
+  const [editForm, setEditForm] = useState<EditBiodataForm | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const fetchAdminData = async () => {
     try {
       setLoading(true);
@@ -114,6 +154,92 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchAdminData();
   }, []);
+
+  const openEditModal = (b: AdminBiodata) => {
+    setEditingBiodata(b);
+    setEditForm({
+      biodataType: b.biodataType === "bride" ? "bride" : "groom",
+      fullName: b.fullName || "",
+      maritalStatus: b.maritalStatus || "unmarried",
+      birthYear: String(b.birthYear || 1998),
+      skinTone: b.skinTone || "",
+      height: b.height || "",
+      weight: b.weight || "",
+      education: b.education || "",
+      profession: b.profession || "",
+      district: b.district || "",
+      thana: b.thana || "",
+      village: b.village || "",
+      ownPhone: b.ownPhone || "",
+      guardianPhone: b.guardianPhone || "",
+      fatherProfession: b.fatherProfession || "",
+      brothersCount: String(b.brothersCount ?? 0),
+      sistersCount: String(b.sistersCount ?? 0),
+      financialDetails: b.financialDetails || "",
+      status: b.status || "pending",
+    });
+  };
+
+  const closeEditModal = () => {
+    setEditingBiodata(null);
+    setEditForm(null);
+  };
+
+  const handleSaveBiodataEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBiodata || !editForm) return;
+
+    setSavingEdit(true);
+    setFeedback(null);
+
+    try {
+      const updates = {
+        biodataType: editForm.biodataType,
+        fullName: editForm.fullName.trim(),
+        maritalStatus: editForm.maritalStatus,
+        birthYear: Number(editForm.birthYear) || undefined,
+        skinTone: editForm.skinTone.trim(),
+        height: editForm.height.trim(),
+        weight: editForm.weight.trim(),
+        education: editForm.education.trim(),
+        profession: editForm.profession.trim(),
+        district: editForm.district.trim(),
+        thana: editForm.thana.trim(),
+        village: editForm.village.trim(),
+        ownPhone: editForm.ownPhone.trim(),
+        guardianPhone: editForm.guardianPhone.trim(),
+        fatherProfession: editForm.fatherProfession.trim(),
+        brothersCount: Number(editForm.brothersCount) || 0,
+        sistersCount: Number(editForm.sistersCount) || 0,
+        financialDetails: editForm.financialDetails.trim(),
+        status: editForm.status,
+      };
+
+      const res = await fetch("/api/admin", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetType: "biodata",
+          id: editingBiodata._id,
+          updates,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setFeedback(
+          data.message ||
+            `${editForm.fullName || "বায়োডাটা"}-এর তথ্য সফলভাবে আপডেট হয়েছে।`
+        );
+        closeEditModal();
+        await fetchAdminData();
+      } else {
+        setFeedback(data.error || "বায়োডাটা আপডেট করা যায়নি।");
+      }
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleUpdate = async (
     targetType: "biodata" | "user" | "premiumRequest",
@@ -526,28 +652,17 @@ export default function AdminDashboardPage() {
                       return (
                         <tr key={b._id} className="hover:bg-stone-50">
                           <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2.5">
-                              {b.photoUrl ? (
-                                <img
-                                  src={b.photoUrl}
-                                  alt={b.fullName || "Biodata"}
-                                  className="w-10 h-10 rounded-full object-cover border border-stone-200 shrink-0"
-                                />
-                              ) : null}
-                              <div>
-                                <div className="font-bold text-stone-900">
-                                  {b.fullName || "নামহীন বায়োডাটা"}
-                                </div>
-                                <div className="text-xs text-stone-500">
-                                  {b.biodataCode || b._id.slice(-6)}
-                                  {b.birthYear ? ` • জন্ম: ${b.birthYear}` : ""}
-                                  {b.isFeatured && (
-                                    <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
-                                      Featured
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
+                            <div className="font-bold text-stone-900">
+                              {b.fullName || "নামহীন বায়োডাটা"}
+                            </div>
+                            <div className="text-xs text-stone-500">
+                              {b.biodataCode || b._id.slice(-6)}
+                              {b.birthYear ? ` • জন্ম: ${b.birthYear}` : ""}
+                              {b.isFeatured && (
+                                <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
+                                  Featured
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3.5 px-4 text-stone-700">
@@ -581,6 +696,14 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={actionLoading === b._id}
+                                onClick={() => openEditModal(b)}
+                                className="px-2.5 py-1 rounded bg-[#084d22] hover:bg-[#063a19] text-white text-xs font-semibold cursor-pointer"
+                              >
+                                Edit
+                              </button>
                               {st !== "approved" && (
                                 <button
                                   disabled={actionLoading === b._id}
@@ -763,6 +886,359 @@ export default function AdminDashboardPage() {
           )}
         </section>
       </main>
+
+      {/* Edit Biodata Modal */}
+      {editingBiodata && editForm && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-stone-200 shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b border-stone-200 px-6 py-4 flex items-center justify-between gap-3 z-10">
+              <div>
+                <h2 className="text-lg font-extrabold text-[#084d22]">
+                  বায়োডাটা এডিট করুন ({editingBiodata.biodataCode || editingBiodata._id.slice(-6)})
+                </h2>
+                <p className="text-xs text-stone-500">
+                  ভুল তথ্য সংশোধন করে সেভ করুন
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditModal}
+                className="px-3 py-1.5 rounded-lg border border-stone-300 text-xs font-bold text-stone-700 hover:bg-stone-100 cursor-pointer"
+              >
+                বন্ধ করুন ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBiodataEdit} className="p-6 space-y-5 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    বায়োডাটার ধরন
+                  </label>
+                  <select
+                    value={editForm.biodataType}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        biodataType:
+                          e.target.value === "bride" ? "bride" : "groom",
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 bg-white text-stone-900"
+                  >
+                    <option value="groom">পাত্র</option>
+                    <option value="bride">পাত্রী</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    পূর্ণ নাম
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.fullName}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, fullName: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    বৈবাহিক অবস্থা
+                  </label>
+                  <select
+                    value={editForm.maritalStatus}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        maritalStatus: e.target.value as
+                          | "unmarried"
+                          | "divorced"
+                          | "widowed",
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 bg-white text-stone-900"
+                  >
+                    <option value="unmarried">অবিবাহিত</option>
+                    <option value="divorced">তালাকপ্রাপ্ত</option>
+                    <option value="widowed">বিধবা / বিপত্নীক</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    জন্ম সাল
+                  </label>
+                  <input
+                    type="number"
+                    value={editForm.birthYear}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, birthYear: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    গায়ের রং
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.skinTone}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, skinTone: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    উচ্চতা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.height}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, height: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    ওজন
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.weight}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, weight: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    পড়ালেখা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.education}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, education: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    পেশা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.profession}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, profession: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    জেলা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.district}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, district: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    থানা / উপজেলা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.thana}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, thana: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    গ্রাম / এলাকা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.village}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, village: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    নিজের মোবাইল নম্বর
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.ownPhone}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, ownPhone: e.target.value })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    অভিভাবকের মোবাইল নম্বর
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.guardianPhone}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        guardianPhone: e.target.value,
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    বাবার পেশা
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.fatherProfession}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        fatherProfession: e.target.value,
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    ভাই
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editForm.brothersCount}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        brothersCount: e.target.value,
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    বোন
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editForm.sistersCount}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        sistersCount: e.target.value,
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 text-stone-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    স্ট্যাটাস
+                  </label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        status: e.target.value as
+                          | "pending"
+                          | "approved"
+                          | "rejected",
+                      })
+                    }
+                    className="w-full h-10 rounded-lg border border-stone-300 px-3 bg-white text-stone-900"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  আর্থিক অবস্থা বিস্তারিত
+                </label>
+                <textarea
+                  rows={3}
+                  value={editForm.financialDetails}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      financialDetails: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-stone-300 p-3 text-stone-900"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2 border-t border-stone-200">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="px-4 py-2.5 rounded-xl border border-stone-300 text-stone-700 font-semibold hover:bg-stone-100 cursor-pointer"
+                >
+                  বাতিল করুন
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-6 py-2.5 rounded-xl bg-[#084d22] hover:bg-[#063a19] text-white font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {savingEdit ? "সেভ হচ্ছে..." : "পরিবর্তন সেভ করুন"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

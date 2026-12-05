@@ -7,24 +7,91 @@ import HalalBondhonHeader from "@/components/HalalBondhonHeader";
 import HalalBondhonFooter from "@/components/HalalBondhonFooter";
 import type { Lang } from "@/lib/dictionary";
 
-const districts = [
-  "ঢাকা",
-  "খুলনা",
-  "চট্টগ্রাম",
-  "রাজশাহী",
-  "সিলেট",
-  "বরিশাল",
-  "রংপুর",
-  "ময়মনসিংহ",
-  "যশোর",
-  "সাতক্ষীরা",
-  "বাগেরহাট",
-  "কুমিল্লা",
-  "গাজীপুর",
-  "নারায়ণগঞ্জ",
-  "বগুড়া",
-  "নোয়াখালী",
-];
+const divisionDistricts: Record<string, string[]> = {
+  ঢাকা: [
+    "ঢাকা",
+    "গাজীপুর",
+    "নারায়ণগঞ্জ",
+    "মানিকগঞ্জ",
+    "মুন্সিগঞ্জ",
+    "নরসিংদী",
+    "টাঙ্গাইল",
+    "কিশোরগঞ্জ",
+    "ফরিদপুর",
+    "গোপালগঞ্জ",
+    "মাদারীপুর",
+    "রাজবাড়ী",
+    "শরীয়তপুর",
+  ],
+  চট্টগ্রাম: [
+    "চট্টগ্রাম",
+    "কক্সবাজার",
+    "কুমিল্লা",
+    "ব্রাহ্মণবাড়িয়া",
+    "চাঁদপুর",
+    "ফেনী",
+    "লক্ষ্মীপুর",
+    "নোয়াখালী",
+    "খাগড়াছড়ি",
+    "রাঙ্গামাটি",
+    "বান্দরবান",
+  ],
+  খুলনা: [
+    "খুলনা",
+    "যশোর",
+    "সাতক্ষীরা",
+    "বাগেরহাট",
+    "ঝিনাইদহ",
+    "মাগুরা",
+    "নড়াইল",
+    "কুষ্টিয়া",
+    "মেহেরপুর",
+    "চুয়াডাঙ্গা",
+  ],
+  রাজশাহী: [
+    "রাজশাহী",
+    "বগুড়া",
+    "পাবনা",
+    "সিরাজগঞ্জ",
+    "নওগাঁ",
+    "নাটোর",
+    "চাঁপাইনবাবগঞ্জ",
+    "জয়পুরহাট",
+  ],
+  সিলেট: ["সিলেট", "মৌলভীবাজার", "হবিগঞ্জ", "সুনামগঞ্জ"],
+  বরিশাল: [
+    "বরিশাল",
+    "ভোলা",
+    "পটুয়াখালী",
+    "বরগুনা",
+    "ঝালকাঠি",
+    "পিরোজপুর",
+  ],
+  রংপুর: [
+    "রংপুর",
+    "দিনাজপুর",
+    "ঠাকুরগাঁও",
+    "পঞ্চগড়",
+    "নীলফামারী",
+    "লালমনিরহাট",
+    "কুড়িগ্রাম",
+    "গাইবান্ধা",
+  ],
+  ময়মনসিংহ: ["ময়মনসিংহ", "জামালপুর", "নেত্রকোণা", "শেরপুর"],
+};
+
+const divisions = Object.keys(divisionDistricts);
+const allDistricts = Array.from(new Set(Object.values(divisionDistricts).flat()));
+
+function findDivisionByDistrict(districtName?: string): string {
+  if (!districtName) return "খুলনা";
+  for (const [div, distList] of Object.entries(divisionDistricts)) {
+    if (distList.includes(districtName)) {
+      return div;
+    }
+  }
+  return "খুলনা";
+}
 
 const inputClass =
   "w-full h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm !text-black placeholder:text-stone-500 focus:outline-none focus:border-[#0b5d2b]";
@@ -50,12 +117,15 @@ function CreateBiodataContent() {
     biodataType: "groom",
     fullName: "",
     maritalStatus: "unmarried",
+    hasChildren: "no",
+    childrenCount: "0",
     birthYear: "1998",
     skinTone: "উজ্জ্বল শ্যামলা",
     height: "",
     weight: "",
     education: "",
     profession: "",
+    division: "খুলনা",
     district: "খুলনা",
     thana: "",
     village: "",
@@ -65,7 +135,13 @@ function CreateBiodataContent() {
     brothersCount: "1",
     sistersCount: "1",
     financialDetails: "",
+    partnerExpectations: "",
+    preferredDistrict: "",
   });
+
+  const availableDistricts = divisionDistricts[form.division] || [];
+  const showsChildrenField =
+    form.maritalStatus === "divorced" || form.maritalStatus === "widowed";
 
   // Load user session defaults & existing biodata
   useEffect(() => {
@@ -90,17 +166,29 @@ function CreateBiodataContent() {
           const bioData = await bioRes.json();
           if (bioData?.biodata) {
             const b = bioData.biodata;
+            const resolvedDistrict = b.district || "খুলনা";
+            const resolvedDivision =
+              b.division && divisionDistricts[b.division]
+                ? b.division
+                : findDivisionByDistrict(resolvedDistrict);
+            const parsedChildrenCount = Number(b.childrenCount ?? 0);
+            const resolvedHasChildren =
+              b.hasChildren === "yes" || parsedChildrenCount > 0 ? "yes" : "no";
+
             setForm({
               biodataType: b.biodataType || meData.user.gender || "groom",
               fullName: b.fullName || meData.user.fullName || "",
               maritalStatus: b.maritalStatus || "unmarried",
+              hasChildren: resolvedHasChildren,
+              childrenCount: String(resolvedHasChildren === "yes" ? Math.max(1, parsedChildrenCount) : 0),
               birthYear: String(b.birthYear || "1998"),
               skinTone: b.skinTone || "উজ্জ্বল শ্যামলা",
               height: b.height || "",
               weight: b.weight || "",
               education: b.education || "",
               profession: b.profession || "",
-              district: b.district || "খুলনা",
+              division: resolvedDivision,
+              district: resolvedDistrict,
               thana: b.thana || "",
               village: b.village || "",
               ownPhone: b.ownPhone || "",
@@ -109,6 +197,8 @@ function CreateBiodataContent() {
               brothersCount: String(b.brothersCount ?? 0),
               sistersCount: String(b.sistersCount ?? 0),
               financialDetails: b.financialDetails || "",
+              partnerExpectations: b.partnerExpectations || "",
+              preferredDistrict: b.preferredDistrict || "",
             });
           }
         }
@@ -120,16 +210,57 @@ function CreateBiodataContent() {
     initData();
   }, [router]);
 
+  const handleDivisionChange = (newDivision: string) => {
+    const districtsInDiv = divisionDistricts[newDivision] || [];
+    setForm((prev) => ({
+      ...prev,
+      division: newDivision,
+      district: districtsInDiv[0] || "",
+    }));
+  };
+
+  const handleMaritalStatusChange = (newStatus: string) => {
+    const needsChildren = newStatus === "divorced" || newStatus === "widowed";
+    setForm((prev) => ({
+      ...prev,
+      maritalStatus: newStatus,
+      hasChildren: needsChildren ? prev.hasChildren : "no",
+      childrenCount: needsChildren
+        ? prev.hasChildren === "yes"
+          ? String(Math.max(1, Number(prev.childrenCount) || 1))
+          : "0"
+        : "0",
+    }));
+  };
+
+  const handleHasChildrenChange = (val: string) => {
+    setForm((prev) => ({
+      ...prev,
+      hasChildren: val,
+      childrenCount:
+        val === "yes" ? String(Math.max(1, Number(prev.childrenCount) || 1)) : "0",
+    }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
+    const payload = {
+      ...form,
+      hasChildren: showsChildrenField ? form.hasChildren : "no",
+      childrenCount:
+        showsChildrenField && form.hasChildren === "yes"
+          ? Math.max(1, Number(form.childrenCount) || 1)
+          : 0,
+    };
+
     try {
       const res = await fetch("/api/biodata", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -193,7 +324,9 @@ function CreateBiodataContent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-4">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0b5d2b]">
-                {lang === "bn" ? "বায়োডাটা তৈরি / আপডেট করুন" : "Create / Edit Biodata"}
+                {lang === "bn"
+                  ? "বায়োডাটা তৈরি / আপডেট করুন"
+                  : "Create / Edit Biodata"}
               </h1>
               <p className="text-xs sm:text-sm !text-black mt-1">
                 {lang === "bn"
@@ -220,7 +353,9 @@ function CreateBiodataContent() {
             {/* Section 1: Basic Info */}
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
-                {lang === "bn" ? "১. সাধারণ ও ব্যক্তিগত তথ্য" : "1. Basic & Personal Info"}
+                {lang === "bn"
+                  ? "১. সাধারণ ও ব্যক্তিগত তথ্য"
+                  : "1. Basic & Personal Info"}
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -255,7 +390,9 @@ function CreateBiodataContent() {
                     onChange={(e) =>
                       setForm({ ...form, fullName: e.target.value })
                     }
-                    placeholder={lang === "bn" ? "যেমন: মোঃ রিফাত হাসান" : "Full Name"}
+                    placeholder={
+                      lang === "bn" ? "যেমন: মোঃ রিফাত হাসান" : "Full Name"
+                    }
                     className={inputClass}
                   />
                 </div>
@@ -266,9 +403,7 @@ function CreateBiodataContent() {
                   </label>
                   <select
                     value={form.maritalStatus}
-                    onChange={(e) =>
-                      setForm({ ...form, maritalStatus: e.target.value })
-                    }
+                    onChange={(e) => handleMaritalStatusChange(e.target.value)}
                     className={selectClass}
                   >
                     <option value="unmarried" className={optionClass}>
@@ -282,6 +417,48 @@ function CreateBiodataContent() {
                     </option>
                   </select>
                 </div>
+
+                {showsChildrenField && (
+                  <div>
+                    <label className="block text-xs font-semibold !text-black mb-1">
+                      {lang === "bn"
+                        ? "সন্তান আছে নাকি নেই? *"
+                        : "Do you have children? *"}
+                    </label>
+                    <select
+                      value={form.hasChildren}
+                      onChange={(e) => handleHasChildrenChange(e.target.value)}
+                      className={selectClass}
+                    >
+                      <option value="no" className={optionClass}>
+                        {lang === "bn" ? "সন্তান নেই" : "No Children"}
+                      </option>
+                      <option value="yes" className={optionClass}>
+                        {lang === "bn" ? "সন্তান আছে" : "Has Children"}
+                      </option>
+                    </select>
+                  </div>
+                )}
+
+                {showsChildrenField && form.hasChildren === "yes" && (
+                  <div>
+                    <label className="block text-xs font-semibold !text-black mb-1">
+                      {lang === "bn" ? "কতজন সন্তান? *" : "How many children? *"}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      max={20}
+                      value={form.childrenCount}
+                      onChange={(e) =>
+                        setForm({ ...form, childrenCount: e.target.value })
+                      }
+                      placeholder="1"
+                      className={inputClass}
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold !text-black mb-1">
@@ -341,7 +518,9 @@ function CreateBiodataContent() {
                     onChange={(e) =>
                       setForm({ ...form, height: e.target.value })
                     }
-                    placeholder={lang === "bn" ? "যেমন: ৫ ফুট ৭ ইঞ্চি" : "e.g. 5'7\""}
+                    placeholder={
+                      lang === "bn" ? "যেমন: ৫ ফুট ৭ ইঞ্চি" : "e.g. 5'7\""
+                    }
                     className={inputClass}
                   />
                 </div>
@@ -357,7 +536,9 @@ function CreateBiodataContent() {
                     onChange={(e) =>
                       setForm({ ...form, weight: e.target.value })
                     }
-                    placeholder={lang === "bn" ? "যেমন: ৬৫ কেজি" : "e.g. 65 kg"}
+                    placeholder={
+                      lang === "bn" ? "যেমন: ৬৫ কেজি" : "e.g. 65 kg"
+                    }
                     className={inputClass}
                   />
                 </div>
@@ -367,7 +548,9 @@ function CreateBiodataContent() {
             {/* Section 2: Education & Profession */}
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
-                {lang === "bn" ? "২. শিক্ষাগত যোগ্যতা ও পেশা" : "2. Education & Profession"}
+                {lang === "bn"
+                  ? "২. শিক্ষাগত যোগ্যতা ও পেশা"
+                  : "2. Education & Profession"}
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -413,25 +596,43 @@ function CreateBiodataContent() {
               </div>
             </div>
 
-            {/* Section 3: Address */}
+            {/* Section 3: Address (Division -> District -> Thana -> Village) */}
             <div className="space-y-4">
               <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
                 {lang === "bn" ? "৩. স্থায়ী ঠিকানা" : "3. Permanent Address"}
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold !text-black mb-1">
+                    {lang === "bn" ? "বিভাগ *" : "Division *"}
+                  </label>
+                  <select
+                    value={form.division}
+                    onChange={(e) => handleDivisionChange(e.target.value)}
+                    className={selectClass}
+                  >
+                    {divisions.map((div) => (
+                      <option key={div} value={div} className={optionClass}>
+                        {div}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold !text-black mb-1">
                     {lang === "bn" ? "জেলা *" : "District *"}
                   </label>
                   <select
+                    required
                     value={form.district}
                     onChange={(e) =>
                       setForm({ ...form, district: e.target.value })
                     }
                     className={selectClass}
                   >
-                    {districts.map((d) => (
+                    {availableDistricts.map((d) => (
                       <option key={d} value={d} className={optionClass}>
                         {d}
                       </option>
@@ -450,7 +651,9 @@ function CreateBiodataContent() {
                     onChange={(e) =>
                       setForm({ ...form, thana: e.target.value })
                     }
-                    placeholder={lang === "bn" ? "থানা বা উপজেলার নাম" : "Thana / Upazila"}
+                    placeholder={
+                      lang === "bn" ? "থানা বা উপজেলার নাম" : "Thana / Upazila"
+                    }
                     className={inputClass}
                   />
                 </div>
@@ -466,7 +669,9 @@ function CreateBiodataContent() {
                     onChange={(e) =>
                       setForm({ ...form, village: e.target.value })
                     }
-                    placeholder={lang === "bn" ? "গ্রামের নাম লিখুন" : "Village / Area"}
+                    placeholder={
+                      lang === "bn" ? "গ্রামের নাম লিখুন" : "Village / Area"
+                    }
                     className={inputClass}
                   />
                 </div>
@@ -482,14 +687,18 @@ function CreateBiodataContent() {
                     : "4. Contact Numbers (Private — Hidden without Premium)"}
                 </h2>
                 <span className="text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full">
-                  {lang === "bn" ? "🔒 প্রিমিয়াম সুরক্ষিত" : "🔒 Premium Protected"}
+                  {lang === "bn"
+                    ? "🔒 প্রিমিয়াম সুরক্ষিত"
+                    : "🔒 Premium Protected"}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold !text-black mb-1">
-                    {lang === "bn" ? "নিজের মোবাইল নম্বর *" : "Your Mobile Number *"}
+                    {lang === "bn"
+                      ? "নিজের মোবাইল নম্বর *"
+                      : "Your Mobile Number *"}
                   </label>
                   <input
                     type="tel"
@@ -558,7 +767,9 @@ function CreateBiodataContent() {
                       setForm({ ...form, fatherProfession: e.target.value })
                     }
                     placeholder={
-                      lang === "bn" ? "যেমন: ব্যবসায়ী / চাকরিজীবী" : "Father's profession"
+                      lang === "bn"
+                        ? "যেমন: ব্যবসায়ী / চাকরিজীবী"
+                        : "Father's profession"
                     }
                     className={inputClass}
                   />
@@ -622,6 +833,86 @@ function CreateBiodataContent() {
               </div>
             </div>
 
+            {/* Section 6: Partner Expectations */}
+            <div className="space-y-4">
+              <h2 className="text-base font-bold text-[#0b5d2b] border-l-4 border-[#0b5d2b] pl-2.5">
+                {lang === "bn"
+                  ? "৬. কেমন জীবনসঙ্গী চাচ্ছেন"
+                  : "6. Expected Life Partner"}
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold !text-black mb-1">
+                    {lang === "bn"
+                      ? "কোন জেলার ভেতরে জীবনসঙ্গী চাচ্ছেন?"
+                      : "Preferred District for Partner"}
+                  </label>
+                  <select
+                    value={form.preferredDistrict}
+                    onChange={(e) =>
+                      setForm({ ...form, preferredDistrict: e.target.value })
+                    }
+                    className={selectClass}
+                  >
+                    <option value="" className={optionClass}>
+                      {lang === "bn"
+                        ? "যেকোনো জেলা (নির্দিষ্ট নেই)"
+                        : "Any District"}
+                    </option>
+                    {allDistricts.map((d) => (
+                      <option key={d} value={d} className={optionClass}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold !text-black mb-1">
+                    {lang === "bn"
+                      ? "জীবনসঙ্গীর প্রত্যাশা সংক্ষেপে"
+                      : "Key Expectations"}
+                  </label>
+                  <input
+                    type="text"
+                    value={form.partnerExpectations}
+                    onChange={(e) =>
+                      setForm({ ...form, partnerExpectations: e.target.value })
+                    }
+                    placeholder={
+                      lang === "bn"
+                        ? "যেমন: দ্বীনদার, নামাজি ও পরিবারকে সম্মান করেন এমন"
+                        : "e.g. Practicing, respectful to family"
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold !text-black mb-1">
+                  {lang === "bn"
+                    ? "কেমন জীবনসঙ্গী চাচ্ছেন (বিস্তারিত) *"
+                    : "Detailed Partner Expectations *"}
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={form.partnerExpectations}
+                  onChange={(e) =>
+                    setForm({ ...form, partnerExpectations: e.target.value })
+                  }
+                  placeholder={
+                    lang === "bn"
+                      ? "জীবনসঙ্গীর বয়স, শিক্ষা, পেশা, দ্বীনদারিতা ও অন্যান্য প্রত্যাশা বিস্তারিত লিখুন..."
+                      : "Write in detail about expected age, education, profession, religiosity, and traits..."
+                  }
+                  className={textareaClass}
+                />
+              </div>
+            </div>
+
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
@@ -641,7 +932,9 @@ function CreateBiodataContent() {
                 href="/"
                 className="w-full sm:w-auto px-6 h-12 rounded-xl border border-stone-300 bg-stone-100 hover:bg-stone-200 !text-black font-semibold text-sm inline-flex items-center justify-center transition"
               >
-                {lang === "bn" ? "এখন স্কিপ করুন (পরে পূরণ করব)" : "Skip for now"}
+                {lang === "bn"
+                  ? "এখন স্কিপ করুন (পরে পূরণ করব)"
+                  : "Skip for now"}
               </Link>
             </div>
           </form>

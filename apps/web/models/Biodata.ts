@@ -6,12 +6,15 @@ export interface IBiodata extends Document {
   biodataType: "groom" | "bride";
   fullName: string;
   maritalStatus: "unmarried" | "divorced" | "widowed";
+  hasChildren: "yes" | "no";
+  childrenCount: number;
   birthYear: number;
   skinTone: string;
   height: string;
   weight: string;
   education: string;
   profession: string;
+  division: string;
   district: string;
   thana: string;
   village: string;
@@ -21,6 +24,8 @@ export interface IBiodata extends Document {
   brothersCount: number;
   sistersCount: number;
   financialDetails: string;
+  partnerExpectations: string;
+  preferredDistrict: string;
   photoUrl: string;
   status: "pending" | "approved" | "rejected";
   isFeatured: boolean;
@@ -39,12 +44,24 @@ const BiodataSchema = new Schema<IBiodata>(
       enum: ["unmarried", "divorced", "widowed"],
       required: true,
     },
+    hasChildren: {
+      type: String,
+      enum: ["yes", "no"],
+      default: "no",
+      trim: true,
+    },
+    childrenCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     birthYear: { type: Number, required: true },
     skinTone: { type: String, required: true, trim: true },
     height: { type: String, required: true, trim: true },
     weight: { type: String, required: true, trim: true },
     education: { type: String, required: true, trim: true },
     profession: { type: String, required: true, trim: true },
+    division: { type: String, default: "খুলনা", trim: true },
     district: { type: String, required: true, trim: true },
     thana: { type: String, required: true, trim: true },
     village: { type: String, required: true, trim: true },
@@ -54,6 +71,8 @@ const BiodataSchema = new Schema<IBiodata>(
     brothersCount: { type: Number, required: true, default: 0 },
     sistersCount: { type: Number, required: true, default: 0 },
     financialDetails: { type: String, required: true, trim: true },
+    partnerExpectations: { type: String, default: "", trim: true },
+    preferredDistrict: { type: String, default: "", trim: true },
     photoUrl: { type: String, default: "" },
     status: {
       type: String,

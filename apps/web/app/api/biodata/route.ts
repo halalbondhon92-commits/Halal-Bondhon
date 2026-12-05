@@ -6,15 +6,24 @@ import { getSession } from "@/lib/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+interface SessionShape {
+  userId?: string;
+  id?: string;
+  sub?: string;
+}
+
 export async function GET() {
   try {
-    const session = await getSession();
-    if (!session) {
+    const rawSession = await getSession();
+    const session = rawSession as SessionShape | null;
+    const sessionUserId = session?.userId || session?.id || session?.sub;
+
+    if (!sessionUserId) {
       return NextResponse.json({ biodata: null }, { status: 401 });
     }
 
     await dbConnect();
-    const biodata = await Biodata.findOne({ userId: session.userId });
+    const biodata = await Biodata.findOne({ userId: sessionUserId });
     return NextResponse.json({ biodata }, { status: 200 });
   } catch (error) {
     console.error("Get Biodata Error:", error);
@@ -24,8 +33,11 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
+    const rawSession = await getSession();
+    const session = rawSession as SessionShape | null;
+    const sessionUserId = session?.userId || session?.id || session?.sub;
+
+    if (!sessionUserId) {
       return NextResponse.json(
         { message: "বায়োডাটা জমা দিতে আগে লগইন করুন / Please login first." },
         { status: 401 }
@@ -37,20 +49,26 @@ export async function POST(req: Request) {
       biodataType,
       fullName,
       maritalStatus,
+      hasChildren,
+      childrenCount,
       birthYear,
       skinTone,
       height,
       weight,
       education,
       profession,
+      division,
       district,
       thana,
       village,
+      ownPhone,
+      guardianPhone,
       fatherProfession,
       brothersCount,
       sistersCount,
       financialDetails,
-      photoUrl,
+      partnerExpectations,
+      preferredDistrict,
     } = body;
 
     if (
@@ -66,8 +84,11 @@ export async function POST(req: Request) {
       !district ||
       !thana ||
       !village ||
+      !ownPhone ||
+      !guardianPhone ||
       !fatherProfession ||
-      !financialDetails
+      !financialDetails ||
+      !partnerExpectations
     ) {
       return NextResponse.json(
         {
@@ -80,32 +101,50 @@ export async function POST(req: Request) {
 
     await dbConnect();
 
-    const existing = await Biodata.findOne({ userId: session.userId });
+    const existing = await Biodata.findOne({ userId: sessionUserId });
     const biodataCode =
       existing?.biodataCode || `HB-${Math.floor(10000 + Math.random() * 90000)}`;
 
+    const showsChildren =
+      maritalStatus === "divorced" || maritalStatus === "widowed";
+    const normalizedHasChildren: "yes" | "no" =
+      showsChildren && hasChildren === "yes" ? "yes" : "no";
+    const normalizedChildrenCount =
+      normalizedHasChildren === "yes"
+        ? Math.max(1, Number(childrenCount) || 1)
+        : 0;
+
     const saved = await Biodata.findOneAndUpdate(
-      { userId: session.userId },
+      { userId: sessionUserId },
       {
-        userId: session.userId,
-        biodataCode,
-        biodataType,
-        fullName: String(fullName).trim(),
-        maritalStatus,
-        birthYear: Number(birthYear),
-        skinTone: String(skinTone).trim(),
-        height: String(height).trim(),
-        weight: String(weight).trim(),
-        education: String(education).trim(),
-        profession: String(profession).trim(),
-        district: String(district).trim(),
-        thana: String(thana).trim(),
-        village: String(village).trim(),
-        fatherProfession: String(fatherProfession).trim(),
-        brothersCount: Number(brothersCount) || 0,
-        sistersCount: Number(sistersCount) || 0,
-        financialDetails: String(financialDetails).trim(),
-        photoUrl: typeof photoUrl === "string" ? photoUrl.trim() : "",
+        $set: {
+          userId: sessionUserId,
+          biodataCode,
+          biodataType,
+          fullName: String(fullName).trim(),
+          maritalStatus,
+          hasChildren: normalizedHasChildren,
+          childrenCount: normalizedChildrenCount,
+          birthYear: Number(birthYear),
+          skinTone: String(skinTone).trim(),
+          height: String(height).trim(),
+          weight: String(weight).trim(),
+          education: String(education).trim(),
+          profession: String(profession).trim(),
+          division: String(division || "খুলনা").trim(),
+          district: String(district).trim(),
+          thana: String(thana).trim(),
+          village: String(village).trim(),
+          ownPhone: String(ownPhone || "").trim(),
+          guardianPhone: String(guardianPhone || "").trim(),
+          fatherProfession: String(fatherProfession).trim(),
+          brothersCount: Number(brothersCount) || 0,
+          sistersCount: Number(sistersCount) || 0,
+          financialDetails: String(financialDetails).trim(),
+          partnerExpectations: String(partnerExpectations || "").trim(),
+          preferredDistrict: String(preferredDistrict || "").trim(),
+          photoUrl: "",
+        },
       },
       { upsert: true, returnDocument: "after", runValidators: true }
     );
