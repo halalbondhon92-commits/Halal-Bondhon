@@ -119,7 +119,7 @@ export const dictionary = {
     trustBadge: "Safe & Trusted Platform",
     tagline: "Halal Bond, Bright Future",
     needHelp: "Need Help?",
-    phone: "01477014011",
+    phone: "01329323329",
     login: "Login",
     register: "Register",
     home: "Home",

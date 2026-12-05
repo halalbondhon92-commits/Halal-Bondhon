@@ -91,7 +91,7 @@ export default function HalalBondhonHeader({
           {/* Right: Help Phone, Auth/User Icon, Language Switch */}
           <div className="flex items-center gap-2.5 sm:gap-4">
             <a
-              href="tel:01477014011"
+              href="tel:01329323329"
               className="hidden sm:inline-flex items-center gap-1.5 hover:text-[#f5d061] transition"
             >
               <span>{t.needHelp}</span>
