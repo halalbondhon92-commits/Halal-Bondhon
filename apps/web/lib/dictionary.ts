@@ -9,7 +9,7 @@ export const dictionary = {
     trustBadge: "নিরাপদ ও বিশ্বস্ত প্ল্যাটফর্ম",
     tagline: "হালাল সম্পর্ক, সুন্দর ভবিষ্যৎ",
     needHelp: "সাহায্য প্রয়োজন?",
-    phone: "০১৪৭৭০১৪০১১",
+    phone: "০১৩৩২৩৩২৯",
     login: "লগইন",
     register: "রেজিস্টার",
     home: "হোম",
